@@ -29,6 +29,7 @@ final class BleLinkUpdate {
     this.vitals,
     this.deviceStatus,
     this.decodeRejected = false,
+    this.fromSnapshot = false,
     this.errorMessage,
   });
 
@@ -39,6 +40,7 @@ final class BleLinkUpdate {
   final VitalPacket? vitals;
   final DeviceStatusPacket? deviceStatus;
   final bool decodeRejected;
+  final bool fromSnapshot;
   final String? errorMessage;
 }
 
@@ -47,19 +49,17 @@ final class BleLinkUpdate {
 final class BleConnectionService {
   BleConnectionService({
     required this.ble,
-    required PermissionService permissions,
-    required BleDiscoveryService discovery,
-    PacketDecoder decoder = const PacketDecoder(),
+    required this.permissions,
+    required this.discovery,
+    this.decoder = const PacketDecoder(),
     this.connectionTimeout = const Duration(seconds: 10),
     this.initializationTimeout = const Duration(seconds: 10),
-  }) : _permissions = permissions,
-       _discovery = discovery,
-       _decoder = decoder;
+  });
 
   final FlutterReactiveBle ble;
-  final PermissionService _permissions;
-  final BleDiscoveryService _discovery;
-  final PacketDecoder _decoder;
+  final PermissionService permissions;
+  final BleDiscoveryService discovery;
+  final PacketDecoder decoder;
   final Duration connectionTimeout;
   final Duration initializationTimeout;
 
@@ -112,7 +112,7 @@ final class BleConnectionService {
         );
         return;
       }
-      final permission = await _permissions.checkScanPermissions();
+      final permission = await permissions.checkScanPermissions();
       if (permission != PermissionOutcome.granted) {
         _emit(
           BleLinkUpdate(
@@ -133,7 +133,7 @@ final class BleConnectionService {
         );
         return;
       }
-      await _discovery.stopScan();
+      await discovery.stopScan();
       if (_deviceId != null) {
         await _tearDown(disconnecting: true);
       }
@@ -273,7 +273,7 @@ final class BleConnectionService {
     if (generation != _generation || _disposed) {
       return;
     }
-    final infoResult = _decoder.decodeDeviceInfo(infoBytes);
+    final infoResult = decoder.decodeDeviceInfo(infoBytes);
     if (infoResult is! PacketDecodeSuccess<DeviceInfoPacket>) {
       final failure = infoResult as PacketDecodeFailure<DeviceInfoPacket>;
       await _fail(generation, 'DEVICE_INFO rejected: ${failure.error.message}');
@@ -348,7 +348,7 @@ final class BleConnectionService {
           .readCharacteristic(_qualified(deviceId, BleUuids.radarData))
           .timeout(initializationTimeout);
       if (generation == _generation && !_disposed) {
-        _acceptRadar(generation, radarBytes);
+        _acceptRadar(generation, radarBytes, fromSnapshot: true);
       }
     } catch (_) {
       // Snapshot optional if notifications already provide data.
@@ -413,7 +413,7 @@ final class BleConnectionService {
   }
 
   void _onRadar(int generation, List<int> bytes) {
-    _acceptRadar(generation, bytes);
+    _acceptRadar(generation, bytes, fromSnapshot: false);
   }
 
   void _onVital(int generation, List<int> bytes) {
@@ -427,11 +427,15 @@ final class BleConnectionService {
     }
   }
 
-  void _acceptRadar(int generation, List<int> bytes) {
+  void _acceptRadar(
+    int generation,
+    List<int> bytes, {
+    required bool fromSnapshot,
+  }) {
     if (generation != _generation || _disposed) {
       return;
     }
-    final result = _decoder.decodeRadar(bytes);
+    final result = decoder.decodeRadar(bytes);
     if (result is PacketDecodeSuccess<RadarPacket>) {
       final packet = result.value;
       if (!shouldAcceptSequence(packet.header.sequenceNumber, _radarSeq)) {
@@ -439,7 +443,12 @@ final class BleConnectionService {
       }
       _radarSeq = packet.header.sequenceNumber;
       _emit(
-        BleLinkUpdate(generation: generation, phase: _phase, radar: packet),
+        BleLinkUpdate(
+          generation: generation,
+          phase: _phase,
+          radar: packet,
+          fromSnapshot: fromSnapshot,
+        ),
       );
       return;
     }
@@ -456,7 +465,7 @@ final class BleConnectionService {
     if (generation != _generation || _disposed) {
       return;
     }
-    final result = _decoder.decodeVital(bytes);
+    final result = decoder.decodeVital(bytes);
     if (result is PacketDecodeSuccess<VitalPacket>) {
       final packet = result.value;
       if (!shouldAcceptSequence(packet.header.sequenceNumber, _vitalSeq)) {
@@ -484,7 +493,7 @@ final class BleConnectionService {
     if (generation != _generation || _disposed) {
       return (packet: null, identityMismatch: false);
     }
-    final result = _decoder.decodeDeviceStatus(bytes);
+    final result = decoder.decodeDeviceStatus(bytes);
     if (result is! PacketDecodeSuccess<DeviceStatusPacket>) {
       _emit(
         BleLinkUpdate(

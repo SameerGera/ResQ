@@ -2,56 +2,55 @@
 
 ## Current checkpoint
 
-- Checkpoint identifier: CP-02
-- Authorized objective: BLE connection, GATT validation, live telemetry, typed state
-- Current execution status: PARTIAL — software IMPLEMENTED; agent did not verify; Git commit not created
-- Authorized implementation boundaries: no alarms, CP-03, builds, tests, analyze, or verified commit
+- Checkpoint identifier: CP-03
+- Authorized objective: Radar detection engine, audible alarm, vibration, foreground wake lock
+- Current execution status: IMPLEMENTATION COMPLETE — verification PENDING (PARTIAL)
+- Authorized implementation boundaries: no SQLite, assessment lifecycle, CP-04, builds/tests/analyze, NDK/Gradle changes, commit/push
 
 ## Completed work
 
-- Human-owned verification policy in AGENTS.md and SKILL.md
-- Shared BLE owner via RescueRepository
-- BleConnectionService: connect/cancel/disconnect, GATT checks, DEVICE_INFO, boot-id vs DEVICE_STATUS, radar/vital/status notify
-- RescueState freshness (radar 2s, vitals 3s, status 3s), session generation
-- Diagnostic extended for connect and decoded telemetry
-- sequence.dart + unexecuted sequence_test.dart
-- Docs/ledger updated as PENDING verification
+- CP-00 decoder. CP-01 discovery (physical PENDING). CP-02 telemetry IMPLEMENTED (committed `6984037`).
+- CP-03 implementation: detection engine, alarm/vibration, acknowledgement, wake lock, diagnostic, tests written, original WAV asset.
+- CP-02 follow-up during CP-03: three `prefer_initializing_formals` constructor fields renamed to initializing formals (`permissions`, `discovery`, `decoder`). Public named constructor parameters unchanged.
+
+## Human CP-02 verification (do not treat as complete)
+
+- `flutter analyze`: 0 errors, 0 warnings, 3 info `prefer_initializing_formals` in `ble_connection_service.dart` (corrected in this CP-03 follow-up; re-analyze not run).
+- `flutter build apk --debug -t lib/main_ble_diagnostic.dart`: FAILED (NDK 28.2.13676358 install). Environment blocker. Compilation NOT verified.
+- Physical: PENDING.
 
 ## Work in progress
 
-- Human compilation, analysis, tests, and physical ESP32 session
-- Phase 2 Git after human evidence and authorization
+- None remaining for authorized CP-03 implementation.
+- Human: analyze, tests, debug APK (after NDK), physical OnePlus 13R + ESP32.
 
 ## Verification
 
-- Agent executed: dart format on CP-02 Dart files only
-- Agent did not run flutter analyze, test, build, or run
-- Automated verification: PENDING
-- Physical validation: PENDING
-- CP-01 physical discovery: PENDING
+- Agent did not run analyze/test/build/run.
+- All CP-03 checks PENDING.
 
 ## Blockers and limitations
 
-- No physical ESP32 evidence yet
+- NDK 28.2.13676358 environment blocker remains. Do not change Gradle/SDK/NDK.
+- Physical ESP32 unverified.
 - SECURITY ARCHITECTURE: HUMAN REQUIREMENTS PENDING
-- Discovery name match is not GATT authentication
 
 ## Git state
 
-- Inspect at finalization. Origin must remain https://github.com/SameerGera/ResQ.git
-- Working tree has uncommitted CP-02 files. Do not create a verified commit until the human supplies evidence and authorizes it.
+- Branch: main. Starting HEAD for this session: `6984037`. Origin `https://github.com/SameerGera/ResQ.git`.
+- Prompt claimed uncommitted CP-02 at `703a2a3`; disk had CP-02 already committed and a clean tree before CP-03.
+- CP-03 (and CP-02 lint follow-up) changes are uncommitted. Read-only Git this checkpoint. Do not commit/push.
 
 ## Resume instructions
 
-- Do not reimplement CP-02 software unless a defect is identified
-- Do not start CP-03
-- Do not run builds/tests/analyze unless a new human prompt authorizes them
-- Next human: commands in the CP-02 report; then authorize commit/push if evidence passes
+- Hand off verification to the human. Do not start CP-04. Do not commit unless separately authorized.
 
 ## Canonical references
 
+- lib/domain/detection_engine.dart
+- lib/services/alarm_service.dart
+- lib/services/monitoring_service.dart
 - lib/data/repositories/rescue_repository.dart
-- lib/services/ble_connection_service.dart
 - lib/main_ble_diagnostic.dart
-- lib/core/protocol/packet_decoder.dart
-- protocol/specification.md
+- test/domain/detection_engine_test.dart
+- assets/audio/detection_alarm.wav

@@ -13,9 +13,11 @@ Physical sensors
   -> Flutter BLE discovery               [implemented CP-01]
   -> Flutter BLE connection service      [implemented CP-02]
   -> Binary decoder                      [implemented CP-00]
-  -> Sensor repository                   [implemented CP-02 telemetry subset]
-  -> Detection and assessment engines    [planned]
-  -> Alarm and persistence services      [planned]
+  -> Sensor repository                   [implemented CP-02 telemetry; CP-03 detection state]
+  -> Detection engine                    [implemented CP-03]
+  -> Alarm and foreground wake lock      [implemented CP-03]
+  -> Assessment engine                   [planned]
+  -> Persistence                         [planned]
   -> Riverpod reactive state             [planned]
   -> Frontend (separate codebase)
 ```
@@ -54,9 +56,9 @@ Binary layouts: `protocol/specification.md`.
 - `permission_handler` (installed CP-01)
 - `device_info_plus` (installed CP-01; runtime Android SDK)
 - `flutter_riverpod` (later)
-- `audioplayers` (later)
-- `vibration` (later)
-- `wakelock_plus` (later)
+- `audioplayers` (installed CP-03)
+- `vibration` (installed CP-03)
+- `wakelock_plus` (installed CP-03)
 - `sqflite` (later)
 
 CP-00 used the Flutter SDK, `flutter_test`, and packages created by
@@ -83,7 +85,8 @@ CP-00 used the Flutter SDK, `flutter_test`, and packages created by
 | Packet models and decoder | Implemented (CP-00) |
 | Android BLE permissions and discovery | Implemented (CP-01); physical discovery PENDING |
 | Live BLE GATT connection and telemetry | Implemented (CP-02); human compile/physical PENDING |
-| Alarm, assessment, reliability | Planned (CP-03–CP-05) |
+| Radar detection, alarm, vibration, wake lock | Implemented (CP-03); human analyze/test/build/physical PENDING |
+| Assessment, reliability | Planned (CP-04–CP-05) |
 | SQLite persistence | Planned (CP-06) |
 | Frontend integration | Planned (CP-07) |
 | Physical validation | Planned (CP-08) |

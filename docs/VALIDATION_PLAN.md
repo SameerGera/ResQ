@@ -54,7 +54,7 @@ safely arranged stable materials. Never place someone under rubble.
 
 - **Procedure:** Produce a valid positive radar detection.
 - **Expected:** Phone plays audible alert.
-- **Evidence:** Observation + logs.
+- **Evidence:** Observation + logs. Software path implemented in CP-03; not executed.
 - **Environment:** OnePlus 13R + ESP32.
 - **Current status:** PENDING
 
@@ -62,7 +62,7 @@ safely arranged stable materials. Never place someone under rubble.
 
 - **Procedure:** Maintain detection without new episode.
 - **Expected:** Alarm does not restart for the same episode.
-- **Evidence:** Observation + episode counter logs.
+- **Evidence:** Observation + episode counter logs. Software path implemented in CP-03; not executed.
 - **Environment:** OnePlus 13R + ESP32.
 - **Current status:** PENDING
 

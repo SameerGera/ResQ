@@ -3,6 +3,7 @@ import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 
 import '../../services/ble_discovery_service.dart';
 import '../../services/permission_service.dart';
+import 'detection_event.dart';
 import 'rescue_device.dart';
 import 'sensor_packets.dart';
 
@@ -34,6 +35,12 @@ final class RescueState {
     this.lastVitalsValidAtMs,
     this.lastStatusValidAtMs,
     this.decodeRejectCount = 0,
+    this.monitoringActive = false,
+    this.alarmStatus = AlarmStatus.idle,
+    this.latestDetection,
+    this.recentDetections = const [],
+    this.audioError,
+    this.vibrationError,
     this.errorMessage,
   });
 
@@ -52,9 +59,22 @@ final class RescueState {
   final int? lastVitalsValidAtMs;
   final int? lastStatusValidAtMs;
   final int decodeRejectCount;
+  final bool monitoringActive;
+  final AlarmStatus alarmStatus;
+  final DetectionEvent? latestDetection;
+  final List<DetectionEvent> recentDetections;
+  final String? audioError;
+  final String? vibrationError;
   final String? errorMessage;
 
   bool get isReady => connection == ConnectionPhase.ready;
+
+  RadarPresence get presence {
+    if (!isReady || !radarFresh || radar == null) {
+      return RadarPresence.unavailable;
+    }
+    return radar!.presence;
+  }
 
   RescueState copyWith({
     ConnectionPhase? connection,
@@ -80,6 +100,15 @@ final class RescueState {
     int? lastStatusValidAtMs,
     bool clearLastStatus = false,
     int? decodeRejectCount,
+    bool? monitoringActive,
+    AlarmStatus? alarmStatus,
+    DetectionEvent? latestDetection,
+    bool clearLatestDetection = false,
+    List<DetectionEvent>? recentDetections,
+    String? audioError,
+    bool clearAudioError = false,
+    String? vibrationError,
+    bool clearVibrationError = false,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -107,6 +136,16 @@ final class RescueState {
           ? null
           : (lastStatusValidAtMs ?? this.lastStatusValidAtMs),
       decodeRejectCount: decodeRejectCount ?? this.decodeRejectCount,
+      monitoringActive: monitoringActive ?? this.monitoringActive,
+      alarmStatus: alarmStatus ?? this.alarmStatus,
+      latestDetection: clearLatestDetection
+          ? null
+          : (latestDetection ?? this.latestDetection),
+      recentDetections: recentDetections ?? this.recentDetections,
+      audioError: clearAudioError ? null : (audioError ?? this.audioError),
+      vibrationError: clearVibrationError
+          ? null
+          : (vibrationError ?? this.vibrationError),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }

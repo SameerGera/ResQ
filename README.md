@@ -24,11 +24,12 @@ Planned pipeline: sensors → ESP32 → BLE packets → Flutter connection
 service → binary decoder → repositories and engines → Riverpod →
 separately developed frontend.
 
-**Implemented:** CP-00 decoder. CP-01 discovery. CP-02 GATT connection,
-live telemetry subscriptions, and diagnostic display of decoded packets.
-Human compile/analysis/tests and physical ESP32 verification are pending.
+**Implemented:** CP-00 decoder. CP-01 discovery. CP-02 GATT connection
+and live telemetry. CP-03 radar detection engine, finite audible
+alarm, vibration, acknowledgement, and foreground wake lock. Human
+analyze/test/build and physical ESP32 verification are pending.
 
-**Not implemented:** alarms, assessment, persistence, Riverpod production
+**Not implemented:** assessment lifecycle, SQLite, Riverpod production
 frontend integration, and firmware.
 
 Details: `docs/ARCHITECTURE.md`, `protocol/specification.md`.

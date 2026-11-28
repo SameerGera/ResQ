@@ -96,3 +96,56 @@ does not imply real hardware validation.
 - **Blockers:** None for software implementation. Git Phase 2 (commit/push) waits for human verification evidence.
 - **Deferred work:** Human analyze/test/run and ESP32 connect. CP-03 alarms.
 - **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).
+
+## CP-02 human analysis — 2026-11-28 (evidence appended during CP-03)
+
+- **Checkpoint identifier:** CP-02 (human-owned verification; not converted to VERIFIED COMPLETE)
+- **Date:** 2026-11-28
+- **Requested implementation:** Human `flutter analyze` and debug APK (not agent-executed).
+- **Actual implementation:** None. Evidence only.
+- **Exact files created or modified:** none in this evidence entry.
+- **Existing systems reused:** n/a
+- **Dependency changes:** none
+- **Verification commands:** Human: `flutter analyze`. Human: `flutter build apk --debug -t lib/main_ble_diagnostic.dart`.
+- **Actual verification outcomes:** Analyze: 0 errors, 0 warnings, 3 informational `prefer_initializing_formals` at `lib/services/ble_connection_service.dart` constructor fields `_permissions`, `_discovery`, `_decoder` (lines 55–57 as then written). Debug APK: FAILED during Android project configuration; required NDK `28.2.13676358`; SDK manager failed to install NDK. Compilation NOT verified.
+- **Physical verification status:** PENDING
+- **Known limitations:** NDK environment blocker. Do not change Gradle/Flutter SDK/Android SDK/NDK.
+- **Blockers:** NDK install failure.
+- **Deferred work:** Combined CP-02/CP-03 verification after CP-03. Human authorized CP-03 before CP-02 verification completed.
+- **Final checkpoint status:** CP-02 remains PARTIAL.
+
+## CP-02 follow-up (lint formals) — 2026-11-28 (performed during CP-03)
+
+- **Checkpoint identifier:** CP-02 follow-up
+- **Date:** 2026-11-28
+- **Requested implementation:** Correct three `prefer_initializing_formals` findings without changing constructor contract.
+- **Actual implementation:** Named parameters remain `permissions`, `discovery`, `decoder`. Fields are now initializing formals of the same public names (not `this._x`). Call sites unchanged. Snapshot vs notify flag `fromSnapshot` added on `BleLinkUpdate` for CP-03 live-vs-cache distinction.
+- **Exact files created or modified:** `lib/services/ble_connection_service.dart` (overlap with CP-03 snapshot flag).
+- **Existing systems reused:** BleConnectionService constructor API.
+- **Dependency changes:** none
+- **Verification commands:** none executed by agent.
+- **Actual verification outcomes:** Not run. PENDING.
+- **Physical verification status:** PENDING
+- **Known limitations:** Analyze not re-run.
+- **Blockers:** none for this lint change.
+- **Deferred work:** Human `flutter analyze`.
+- **Final checkpoint status:** Implementation of the three formals: done; verification PENDING.
+
+## CP-03 — 2026-11-28
+
+- **Checkpoint identifier:** CP-03
+- **Date:** 2026-11-28
+- **Requested implementation:** Detection engine, finite audible alarm, vibration, acknowledgement, foreground wake lock, diagnostic, deterministic tests, original WAV, authorized deps. No analyze/test/build/commit/push. No CP-04.
+- **Actual implementation:** DetectionEngine keys episodes as deviceId|bootId|episode; live notify only; 100-event bound; AlarmService single AudioPlayer + independent vibration; MonitoringService wakelock_plus with generation cancel; RescueRepository/RescueState extended; diagnostic alert panel; tests written not executed.
+- **Exact files created or modified:**
+  - Created: `lib/data/models/detection_event.dart`, `lib/domain/detection_engine.dart`, `lib/services/alarm_service.dart`, `lib/services/monitoring_service.dart`, `assets/audio/detection_alarm.wav`, `test/domain/detection_engine_test.dart`
+  - Modified: `lib/data/models/rescue_state.dart`, `lib/data/repositories/rescue_repository.dart`, `lib/main_ble_diagnostic.dart`, `lib/services/ble_connection_service.dart` (formals + fromSnapshot), `pubspec.yaml`, `pubspec.lock`, `android/app/src/main/AndroidManifest.xml` (VIBRATE), `context.md`, `contribution-ledger.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/FRONTEND_CONTRACT.md`, `docs/VALIDATION_PLAN.md`, `README.md`
+- **Existing systems reused:** FlutterReactiveBle owner, BleConnectionService, PermissionService, PacketDecoder, sequence utils, RadarPacket, RescueRepository, RescueState, diagnostic, CP-02 freshness.
+- **Dependency changes:** Direct: `audioplayers` 6.8.1, `vibration` 3.2.1, `wakelock_plus` 1.5.2. Transitives via `flutter pub add` only. No `flutter pub upgrade`.
+- **Verification commands:** Agent: `flutter pub add audioplayers vibration wakelock_plus`; Python stdlib WAV generation; `dart format` on changed Dart files; read-only git. Did not run analyze/test/build.
+- **Actual verification outcomes:** Not run. PENDING. No application builds, tests, static analysis, emulator launches, or physical execution performed.
+- **Physical verification status:** PENDING
+- **Known limitations:** NDK blocker still prevents APK. Cached GATT radar snapshot cannot alarm. Wake lock is foreground READY only. No SQLite. No assessment.
+- **Blockers:** Prior NDK environment blocker (unchanged). Git commit/push not authorized.
+- **Deferred work:** Human analyze, `flutter test test/core/sequence_test.dart`, `flutter test test/domain/detection_engine_test.dart`, debug APK after NDK, OnePlus 13R physical steps. Commit after human verification if separately authorized. CP-04 not started.
+- **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).

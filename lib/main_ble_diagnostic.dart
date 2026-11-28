@@ -1,6 +1,7 @@
 import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/models/detection_event.dart';
 import 'data/models/rescue_device.dart';
 import 'data/models/rescue_state.dart';
 import 'data/repositories/rescue_repository.dart';
@@ -125,6 +126,12 @@ class BleDiagnosticPage extends StatelessWidget {
                         : repository.disconnect,
                     child: const Text('Disconnect'),
                   ),
+                  ElevatedButton(
+                    onPressed: data.alarmStatus == AlarmStatus.unacknowledged
+                        ? repository.acknowledgeAlarm
+                        : null,
+                    child: const Text('Acknowledge Alarm'),
+                  ),
                   if (discovery.phase ==
                       DiscoveryPhase.permissionPermanentlyDenied)
                     ElevatedButton(
@@ -143,6 +150,8 @@ class BleDiagnosticPage extends StatelessWidget {
               ...discovery.candidates.map(
                 (device) => _deviceTile(data, device),
               ),
+              const Divider(),
+              _alerts(data),
               const Divider(),
               _deviceInfo(data),
               const Divider(),
@@ -172,6 +181,36 @@ class BleDiagnosticPage extends StatelessWidget {
         'canonical service advertised=${device.advertisesCanonicalService}',
       ),
       onTap: () => repository.selectDevice(device),
+    );
+  }
+
+  Widget _alerts(RescueState state) {
+    final latest = state.latestDetection;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Detection / alarm'),
+        Text('Monitoring: ${state.monitoringActive}'),
+        Text('Presence: ${state.presence.name}'),
+        Text(
+          'Current episode: ${_n(state.radarFresh ? state.radar?.detectionEpisode : null)}',
+        ),
+        Text('Alert: ${state.alarmStatus.name}'),
+        Text(
+          'Latest detection: ${latest?.observedAt.toIso8601String() ?? 'none'}',
+        ),
+        Text('Recent events: ${state.recentDetections.length}'),
+        if (state.audioError != null) Text('Audio error: ${state.audioError}'),
+        if (state.vibrationError != null)
+          Text('Vibration error: ${state.vibrationError}'),
+        ...state.recentDetections.reversed
+            .take(5)
+            .map(
+              (event) => Text(
+                'ep=${event.episode} ${event.target.name} ${event.observedAt.toIso8601String()}',
+              ),
+            ),
+      ],
     );
   }
 

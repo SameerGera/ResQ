@@ -3,18 +3,25 @@ import 'dart:async';
 import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 
 import '../../core/protocol/packet_decoder.dart';
+import '../../domain/detection_engine.dart';
+import '../../services/alarm_service.dart';
 import '../../services/ble_connection_service.dart';
 import '../../services/ble_discovery_service.dart';
+import '../../services/monitoring_service.dart';
 import '../../services/permission_service.dart';
+import '../models/detection_event.dart';
 import '../models/rescue_device.dart';
 import '../models/rescue_state.dart';
 
-/// Application-level owner of the BLE plugin, discovery, and connection.
+/// Application-level owner of the BLE plugin, discovery, connection, and alerts.
 final class RescueRepository {
   RescueRepository({
     FlutterReactiveBle? ble,
     PermissionService? permissions,
     PacketDecoder decoder = const PacketDecoder(),
+    DetectionEngine? detectionEngine,
+    AlarmService? alarmService,
+    MonitoringService? monitoringService,
   }) : _ble = ble ?? FlutterReactiveBle() {
     _permissions = permissions ?? PermissionService();
     discovery = BleDiscoveryService(ble: _ble, permissionService: _permissions);
@@ -24,6 +31,9 @@ final class RescueRepository {
       discovery: discovery,
       decoder: decoder,
     );
+    _detection = detectionEngine ?? DetectionEngine();
+    _alarm = alarmService ?? AlarmService();
+    _monitoring = monitoringService ?? MonitoringService();
   }
 
   static const radarFreshnessMs = 2000;
@@ -34,6 +44,9 @@ final class RescueRepository {
   late final PermissionService _permissions;
   late final BleDiscoveryService discovery;
   late final BleConnectionService _connection;
+  late final DetectionEngine _detection;
+  late final AlarmService _alarm;
+  late final MonitoringService _monitoring;
 
   final _clock = Stopwatch()..start();
   final _controller = StreamController<RescueState>.broadcast();
@@ -42,6 +55,7 @@ final class RescueRepository {
   StreamSubscription<BleLinkUpdate>? _linkSub;
   Timer? _freshnessTimer;
   bool _disposed = false;
+  bool _foreground = true;
   int _acceptedGeneration = -1;
 
   RescueState _state = initialRescueState;
@@ -111,8 +125,28 @@ final class RescueRepository {
 
   Future<void> disconnect() => _connection.disconnect();
 
+  Future<void> acknowledgeAlarm() async {
+    _detection.acknowledge();
+    await _alarm.stop();
+    _emit(
+      _state.copyWith(
+        alarmStatus: _detection.alarmStatus,
+        clearAudioError: true,
+        clearVibrationError: true,
+      ),
+    );
+  }
+
+  List<DetectionEvent> getHistory() => _detection.events;
+
   void setForeground(bool foreground) {
     discovery.setForeground(foreground);
+    _foreground = foreground;
+    if (!foreground) {
+      _alarm.setOutputsAllowed(false);
+      unawaited(_alarm.stop());
+    }
+    unawaited(_reconcileMonitoring());
   }
 
   Future<void> refreshReadiness() => discovery.refreshReadiness();
@@ -122,6 +156,8 @@ final class RescueRepository {
     _freshnessTimer?.cancel();
     await _discoverySub?.cancel();
     await _linkSub?.cancel();
+    await _alarm.dispose();
+    await _monitoring.dispose();
     await _connection.dispose();
     await discovery.dispose();
     await _controller.close();
@@ -140,6 +176,7 @@ final class RescueRepository {
           clearError: true,
         ),
       );
+      unawaited(_reconcileMonitoring());
       return;
     }
     if (update.generation < _acceptedGeneration) {
@@ -194,7 +231,64 @@ final class RescueRepository {
       _startFreshness();
     }
 
-    _emit(_refreshFreshness(next));
+    next = _refreshFreshness(next);
+    final monitoring = _foreground && next.connection == ConnectionPhase.ready;
+    next = next.copyWith(monitoringActive: monitoring);
+    _emit(next);
+    unawaited(_reconcileMonitoring());
+    _evaluateDetection(next, fromLiveNotification: !update.fromSnapshot);
+  }
+
+  Future<void> _reconcileMonitoring() async {
+    final want = _foreground && _state.connection == ConnectionPhase.ready;
+    _alarm.setOutputsAllowed(want);
+    if (_state.monitoringActive != want) {
+      _emit(_state.copyWith(monitoringActive: want));
+    }
+    await _monitoring.setDesired(want);
+    if (!want) {
+      await _alarm.stop();
+    }
+  }
+
+  void _evaluateDetection(
+    RescueState state, {
+    required bool fromLiveNotification,
+  }) {
+    final result = _detection.evaluate(
+      monitoringActive: state.monitoringActive,
+      connection: state.connection,
+      deviceId: state.selectedDevice?.id,
+      bootIdentifier: state.deviceInfo?.bootIdentifier,
+      radarFresh: state.radarFresh,
+      radar: state.radar,
+      fromLiveNotification: fromLiveNotification,
+    );
+    _emit(
+      _state.copyWith(
+        alarmStatus: result.alarmStatus,
+        latestDetection: result.latestEvent,
+        recentDetections: result.events,
+      ),
+    );
+    if (result.shouldStartAlarm) {
+      unawaited(_playAlarm());
+    }
+  }
+
+  Future<void> _playAlarm() async {
+    final output = await _alarm.playDetectionAlert();
+    if (_disposed) {
+      return;
+    }
+    _emit(
+      _state.copyWith(
+        audioError: output.audioError,
+        vibrationError: output.vibrationError,
+        clearAudioError: output.audioError == null,
+        clearVibrationError: output.vibrationError == null,
+      ),
+    );
   }
 
   RescueState _clearedSession({
@@ -215,6 +309,7 @@ final class RescueRepository {
       clearLastVitals: true,
       clearLastStatus: true,
       decodeRejectCount: 0,
+      monitoringActive: false,
       clearError: clearError,
     );
   }
@@ -231,6 +326,7 @@ final class RescueRepository {
       clearLastRadar: true,
       clearLastVitals: true,
       clearLastStatus: true,
+      monitoringActive: false,
     );
   }
 

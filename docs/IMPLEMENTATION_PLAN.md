@@ -40,7 +40,7 @@ Physical verification is tracked independently of automated checks.
 - **Prerequisite:** CP-01 physical discovery accepted.
 - **Acceptance:** Actual hardware packets reach the decoder.
 - **Implementation status:** IMPLEMENTED (connection, GATT, subscriptions, repository, diagnostic). Not verified.
-- **Automated verification status:** PENDING (human-owned; agent did not run analyze/test/build)
+- **Automated verification status:** PARTIAL (human `flutter analyze`: 0 errors, 0 warnings, 3 informational `prefer_initializing_formals` later corrected in CP-03 follow-up; Android debug APK FAILED — NDK 28.2.13676358; agent did not run analyze/test/build)
 - **Physical verification status:** PENDING
 
 ## CP-03 — Radar detection and alarm
@@ -51,8 +51,8 @@ Physical verification is tracked independently of automated checks.
 - **Prerequisite:** CP-02 packets reaching decoder.
 - **Acceptance:** Real radar detection triggers audible alert without
   duplicate alarm restarts.
-- **Implementation status:** PENDING
-- **Automated verification status:** PENDING
+- **Implementation status:** IMPLEMENTED (detection engine, alarm/vibration, acknowledgement, foreground wake lock, diagnostic, tests written). Not verified.
+- **Automated verification status:** PENDING (human-owned; agent did not run analyze/test/build)
 - **Physical verification status:** PENDING
 
 ## CP-04 — Optical contact and assessment
