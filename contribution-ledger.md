@@ -398,3 +398,55 @@ flutter build apk --debug -t lib/main_wifi_diagnostic.dart
 ```powershell
 flutter build apk --debug -t lib/main.dart
 ```
+
+## HW-01 - 2026-11-29
+
+- **Status:** Protocol extraction complete. Firmware implementation BLOCKED.
+  The target hardware named by the human is the SmartElex ESP32-C6 Pico,
+  HLK-LD2410D and MAX30100. No firmware project, PlatformIO environment,
+  verified wiring or driver versions were found in the supplied workspace.
+  The project README identifies the hardware-team firmware as external.
+- **Delta:** `docs/HW-01.md` records the exact decoder contract, canonical
+  episode rules, hardware inputs, freshness and authentication limits,
+  commands and expected verification outcomes. Updated context and plan.
+  No firmware files were created or modified. No physical behavior,
+  build, flashing, or hardware compatibility was verified.
+- **Application lock:** Zero application file changes. A SHA-256
+  manifest digest over 240 protected paths matched checkpoint entry,
+  including pre-existing working-tree content. No Git mutations.
+
+## HW-02 - 2026-11-29
+
+- **Status:** Standalone firmware implemented at source. No build, test,
+  upload or physical checks executed. The app contract remains frozen.
+- **Delta:** Added `firmware/platformio.ini`, `README.md`, `.gitignore`,
+  hardware/local configuration, telemetry encoder, radar parser/driver,
+  MAX30100 FIFO driver and pulse estimator, cooperative SoftAP HTTP
+  service, and deterministic host test source. Environment is
+  `smartelex_c6_pico`, pioarduino 55.03.31-1 / Arduino-ESP32 3.3.1.
+- **Source checks:** All required v1 JSON keys present. Local header is
+  deliberately absent until provisioned and verified ignored. SHA-256
+  manifest digest over 240 protected application paths matches entry.
+- **Constraints:** GPIO proposals unverified and sensor buses opt-in.
+  Optical signal thresholds are provisional. SpO2 needs a calibrated
+  curve. AP requires a local passphrase. Plain HTTP retains the v1
+  telemetry-authentication limitation. Human commands and primary
+  references are in the firmware README. No Git mutations.
+
+## HW-04 / HW-04R - 2026-11-29
+
+- **Recovered:** `firmware/include/radar_ascii.h`, hardware and local
+  configuration templates, and the selectable runtime in
+  `firmware/src/radar.h` persisted through the disconnect. The finite
+  UART probe counts binary frames and ASCII distance/OFF records and
+  optionally observes OUT without using it for telemetry.
+- **Completed:** Added deterministic ASCII parsing, truncation, numeric
+  bounds, wraparound and JSON mapping regressions to
+  `firmware/test/pure_logic.cpp`. Documented bench workflow and format
+  limitations in the firmware README. Binary acquisition and rearming
+  are preserved. Optical stays disabled by default.
+- **Application lock:** Zero frontend/backend edits. Recomputed manifest
+  digest over 240 protected paths matched the original HW-04 baseline.
+- **Pending:** Human compile, tests, upload, wiring and UART format
+  confirmation. Generic ASCII presence stays unclassified with null
+  typed measurements and is ineligible for v1 app alerts.

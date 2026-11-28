@@ -132,6 +132,29 @@ Physical verification is tracked independently of automated checks.
 - **Visual and device verification:** PENDING screenshot comparison and
   physical device checks on the updated presentation.
 
+## HW-01 - Firmware protocol alignment
+
+- **Status:** Application contract extracted. Firmware work is blocked on
+  hardware-team source, the confirmed PlatformIO environment, and wiring.
+- **Handoff:** `docs/HW-01.md`. Firmware and device verification are PENDING.
+
+## HW-02 - Standalone ESP32-C6 firmware
+
+- **Scope:** Research and implement the frozen v1 telemetry contract in
+  `firmware/` with independently acquired radar and optical signals.
+- **Implementation status:** Source implemented and reviewed. Firmware compile,
+  host tests, upload, optical calibration and physical interoperability PENDING.
+- **Handoff:** `firmware/README.md`. Flutter remains frozen.
+
+## HW-04 / HW-04R - Radar UART compatibility
+
+- **Implementation status:** Source complete. Selectable binary, ASCII
+  and bench probe modes. Regression test source and bench instructions
+  are in `firmware/`. Flutter and the v1 contract remain frozen.
+- **Verification status:** Compilation, tests, upload and physical
+  UART format identification PENDING. The v1 app cannot alert on
+  ASCII-only generic presence.
+
 ## CP-08 - Physical validation
 
 - **Objective:** Documented real-hardware outcomes and limitations.

@@ -1,5 +1,39 @@
 # ResQsense - Active Execution Context
 
+## HW-04
+
+- HW-04R confirmed the persisted binary/ASCII runtime, configuration and
+  bounded UART probe. Added parser and mapping regressions and documented
+  bench mode selection in `firmware/README.md`. Optical remains disabled
+  by default and in the current local configuration.
+- ASCII distance provides unclassified presence. JSON v1 leaves the
+  target unknown and typed measurements null, so the app cannot display
+  that distance or raise a detection alarm in ASCII mode.
+- All 240 protected application paths matched the original HW-04
+  entry-state SHA-256 manifest digest. Compilation, tests, upload and
+  physical UART identification remain PENDING.
+- Publish preparation excludes the local Python environment, PlatformIO
+  outputs, credential header and hardware-team reference sketch.
+
+## HW-02
+
+- Standalone firmware implemented in `firmware/`. See `firmware/README.md`
+  for the exact environment, proposed wiring, sources and staged verification.
+- Radar uses the D protocol's 115200 baud default. Both sensor buses are
+  opt-in pending wiring checks. Optical thresholds are provisional and
+  SpO2 remains null pending a locally calibrated curve.
+- Source-only review checked the frozen JSON field names and build/config
+  paths. All 240 protected application paths matched the entry digest.
+  Firmware compilation, tests, flashing and physical behavior remain PENDING.
+
+## HW-01
+
+- Protocol extracted from the frozen Flutter decoder and HTTP client.
+  The human approved the production frontend for MVP.
+- The missing hardware-team firmware blocked HW-01 implementation.
+  HW-02 authorized standalone implementation. The contract and original
+  verification gates remain in `docs/HW-01.md`.
+
 ## CP-07B
 
 - Implemented at source. The human confirmed CP-07A installed and launched.
