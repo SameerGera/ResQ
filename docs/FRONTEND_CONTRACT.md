@@ -26,6 +26,10 @@ abstract class RescueRepository {
   Future<void> disconnect();
 
   Future<List<DetectionEvent>> getHistory();
+
+  Future<List<DetectionEvent>> loadDetectionHistory({int limit, int offset});
+
+  Future<List<AssessmentRecord>> loadAssessmentHistory({int limit, int offset});
 }
 ```
 
@@ -46,6 +50,7 @@ BLE `scanDevices` is retired.
 - Measurement status
 - Alarm / acknowledgement state
 - Latest detection event and bounded recent history
+- Database readiness, persisted counts, recoverable storage errors
 - Audio / vibration recoverable output errors
 - Last valid packet time
 - Independent stream freshness
@@ -56,6 +61,7 @@ Connection:
 
 - Disconnected
 - Connecting (polling until first valid JSON)
+- Recovering (bounded retry; historical records retained)
 - Ready (validated telemetry received)
 
 Radar (may coexist with optical states):

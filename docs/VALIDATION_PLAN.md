@@ -118,7 +118,7 @@ safely arranged stable materials. Never place someone under rubble.
 
 - **Procedure:** Restore radio after drop.
 - **Expected:** App reconnects without manual mode switch.
-- **Evidence:** Connection logs.
+- **Evidence:** Connection logs. Software backoff implemented CP-05; not executed.
 - **Environment:** OnePlus 13R + ESP32.
 - **Current status:** PENDING
 
@@ -143,7 +143,7 @@ safely arranged stable materials. Never place someone under rubble.
 
 - **Procedure:** Record events; kill and relaunch app.
 - **Expected:** History remains.
-- **Evidence:** SQLite/app history.
+- **Evidence:** SQLite/app history. Software path implemented CP-06; not executed.
 - **Environment:** OnePlus 13R.
 - **Current status:** PENDING
 

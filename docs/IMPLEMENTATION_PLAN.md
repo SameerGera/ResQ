@@ -87,7 +87,7 @@ Physical verification is tracked independently of automated checks.
 - **Prerequisite:** CP-04 assessment lifecycle.
 - **Acceptance:** Reconnect, stale telemetry, reboot recovery, sequence
   handling, and independent sensor errors behave as specified.
-- **Implementation status:** PENDING
+- **Implementation status:** IMPLEMENTED (bounded backoff, session generation, boot-id sequence reset). Not verified.
 - **Automated verification status:** PENDING
 - **Physical verification status:** PENDING
 
@@ -97,7 +97,7 @@ Physical verification is tracked independently of automated checks.
 - **Scope:** Local SQLite event records.
 - **Prerequisite:** CP-05 reliability.
 - **Acceptance:** Recorded events survive application restart.
-- **Implementation status:** PENDING
+- **Implementation status:** IMPLEMENTED (sqflite history owner, restore without alarms). Not verified.
 - **Automated verification status:** PENDING
 - **Physical verification status:** PENDING
 

@@ -87,6 +87,23 @@ final class DetectionEngine {
     _unacknowledgedId = null;
   }
 
+  /// Restore persisted episodes without raising an unacknowledged alarm.
+  void hydrate(Iterable<DetectionEvent> events) {
+    for (final event in events) {
+      if (_alertedKeys.add(event.id)) {
+        _events.add(event);
+      }
+    }
+    _events.sort(
+      (a, b) => a.observedAt == b.observedAt
+          ? a.id.compareTo(b.id)
+          : a.observedAt.compareTo(b.observedAt),
+    );
+    while (_events.length > capacity) {
+      _events.removeAt(0);
+    }
+  }
+
   bool _eligible({
     required bool monitoringActive,
     required ConnectionPhase connection,

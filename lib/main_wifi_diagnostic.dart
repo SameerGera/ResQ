@@ -105,6 +105,13 @@ class _DiagnosticBody extends StatelessWidget {
         Text('Endpoint: ${data.endpoint}'),
         Text('HTTP status: ${_n(data.httpStatus)}'),
         Text('Protocol compatible: ${data.protocolCompatible}'),
+        Text(
+          'Last telemetry: ${data.lastTelemetrySuccessAt?.toIso8601String() ?? 'none'}',
+        ),
+        Text('Next retry: ${data.nextRetryDelay?.inMilliseconds ?? 'none'} ms'),
+        Text(
+          'Radar freshness: ${data.radarFresh}  Optical freshness: ${data.vitalsFresh}',
+        ),
         if (data.errorMessage != null) Text('Error: ${data.errorMessage}'),
         TextField(
           controller: endpointController,
@@ -118,7 +125,8 @@ class _DiagnosticBody extends StatelessWidget {
           runSpacing: 8,
           children: [
             ElevatedButton(
-              onPressed: connecting
+              onPressed:
+                  connecting || data.connection == ConnectionPhase.recovering
                   ? null
                   : () {
                       final uri = Uri.tryParse(endpointController.text.trim());
@@ -156,6 +164,8 @@ class _DiagnosticBody extends StatelessWidget {
         _assessment(data),
         const Divider(),
         _health(data),
+        const Divider(),
+        _history(data),
       ],
     );
   }
@@ -296,6 +306,36 @@ class _DiagnosticBody extends StatelessWidget {
         Text('Radar sensor: ${packet?.radarHealth.name ?? 'unavailable'}'),
         Text('Optical sensor: ${packet?.opticalHealth.name ?? 'unavailable'}'),
         Text('Decode rejects: ${state.decodeRejectCount}'),
+      ],
+    );
+  }
+
+  Widget _history(RescueState state) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Persisted history'),
+        Text('Database ready: ${state.databaseReady}'),
+        Text('Persisted detections: ${state.persistedDetectionCount}'),
+        Text('Persisted assessments: ${state.persistedAssessmentCount}'),
+        if (state.storageError != null)
+          Text('Storage error: ${state.storageError}'),
+        const Text('In-memory detections (not live radar):'),
+        ...state.recentDetections.reversed
+            .take(3)
+            .map(
+              (event) => Text(
+                '${event.observedAt.toIso8601String()} ep=${event.episode}',
+              ),
+            ),
+        const Text('In-memory assessments (not live vitals):'),
+        ...state.recentAssessments.reversed
+            .take(3)
+            .map(
+              (record) => Text(
+                '${record.observedAt.toIso8601String()} ${record.phase.name}',
+              ),
+            ),
       ],
     );
   }

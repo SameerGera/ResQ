@@ -203,3 +203,39 @@ does not imply real hardware validation.
 - **Blockers:** Firmware contract unconfirmed. Compilation unverified.
 - **Deferred work:** Human analyze/tests/APK/physical. CP-05 not started. Git not authorized.
 - **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).
+
+## CP-05 — 2026-11-28
+
+- **Checkpoint identifier:** CP-05
+- **Date:** 2026-11-28
+- **Requested implementation:** Bounded Wi-Fi recovery, freshness/sequence, boot-id session reset, detection/assessment continuity, diagnostic reliability fields, tests. No new deps, no analyze/test/build, no Git, no CP-06. Human BLE diagnostic path is obsolete; use `lib/main_wifi_diagnostic.dart`.
+- **Actual implementation:** RecoveryBackoff 1/2/4/8/10s; one poll loop or one recovery timer; SessionGeneration rejects late work; stop() cancels retries; SessionOrdering uses uint16 wrap helper; duplicate/obsolete do not refresh live; bootId change resets sequence and live packets, keeps history. Diagnostic shows recovering, last success, next retry. Tests in `test/core/reliability_test.dart`.
+- **Exact files created:** `lib/core/protocol/recovery_backoff.dart`, `lib/core/protocol/session_ordering.dart`, `test/core/reliability_test.dart`
+- **Exact files modified:** `lib/services/wifi_telemetry_service.dart`, `lib/data/models/rescue_state.dart`, `lib/data/repositories/rescue_repository.dart`, `lib/main_wifi_diagnostic.dart`, docs, `context.md`, `contribution-ledger.md`
+- **Existing systems reused:** 2s/3s freshness, DetectionEngine keys, AssessmentEngine stale snapshot, session generation pattern, `shouldAcceptSequence`.
+- **Dependency changes:** none
+- **Verification commands:** Agent: `dart format` on changed Dart. Did not run analyze/test/build.
+- **Actual verification outcomes:** Not run. PENDING. Prior BLE-entry APK failure preserved; current entry is `lib/main_wifi_diagnostic.dart`. Compilation not claimed.
+- **Physical verification status:** PENDING
+- **Known limitations:** Sequence wrap treated as uint16; JSON sequence is provisional. Timeout/sequence reset is not a reboot. Reboot requires `bootId` change. No OS Wi-Fi switching. Background recovery cancelled.
+- **Blockers:** Firmware JSON unconfirmed. Compilation unverified.
+- **Deferred work:** Human analyze/tests/`flutter build apk --debug -t lib/main_wifi_diagnostic.dart`. CP-06 not started.
+- **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).
+
+## CP-06 — 2026-11-28
+
+- **Checkpoint identifier:** CP-06
+- **Date:** 2026-11-28
+- **Requested implementation:** sqflite persistence of detection/assessment records; event-driven writes; restore without alarms; storage failure must not stop live monitoring; diagnostic; tests. No analyze/test/build, no Git, no CP-07.
+- **Actual implementation:** SqliteHistoryStore (schema v1, parameterized inserts, IGNORE detections / REPLACE assessments). HistoryCodec + MemoryHistoryStore for tests. Restore hydrates engines without unacknowledged alarms. Serialized write queue cap 16. Assessment writes coalesced. Diagnostic shows DB ready, counts, storage errors.
+- **Exact files created:** `lib/data/history/history_codec.dart`, `history_store.dart`, `memory_history_store.dart`, `sqlite_history_store.dart`, `test/data/history_codec_test.dart`
+- **Exact files modified:** RescueRepository, RescueState, DetectionEngine.hydrate, AssessmentEngine.hydrate, `lib/main_wifi_diagnostic.dart`, `pubspec.yaml`/`pubspec.lock`, docs, `context.md`, `contribution-ledger.md`
+- **Existing systems reused:** DetectionEvent, AssessmentRecord, in-memory engines, Wi-Fi telemetry, alarms.
+- **Dependency changes:** `sqflite` 2.4.6, `path` 1.9.1 (path was transitive, now direct).
+- **Verification commands:** Agent: `flutter pub add sqflite path`; `dart format`. Did not run analyze/test/build.
+- **Actual verification outcomes:** Not run. PENDING.
+- **Physical verification status:** PENDING
+- **Known limitations:** Persistence unverified. Restored assessments are historical, not live. Unconfirmed detection association is not identity. Write failures keep in-memory history only.
+- **Blockers:** Compilation unverified.
+- **Deferred work:** Human tests/APK/restart check. CP-07 not started.
+- **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).

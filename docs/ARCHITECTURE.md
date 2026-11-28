@@ -15,7 +15,7 @@ Physical sensors
   -> Detection engine                    [implemented CP-03]
   -> Alarm and foreground wake lock      [implemented CP-03]
   -> Assessment engine                   [implemented CP-04]
-  -> Persistence                         [planned]
+  -> Persistence                         [implemented CP-06]
   -> Riverpod reactive state             [planned]
   -> Frontend (separate codebase)
 ```
@@ -58,7 +58,8 @@ Historical BLE: `protocol/specification.md` (superseded).
 - `audioplayers` (installed CP-03)
 - `vibration` (installed CP-03)
 - `wakelock_plus` (installed CP-03)
-- `sqflite` (later)
+- `sqflite` (installed CP-06)
+- `path` (installed CP-06)
 
 CP-00 used the Flutter SDK, `flutter_test`, and packages created by
 `flutter create`. CP-01 added BLE packages; CP-03M removed them from the
@@ -88,7 +89,7 @@ active application.
 | Radar detection, alarm, vibration, wake lock | Implemented (CP-03); reused by CP-03M |
 | SoftAP HTTP JSON telemetry | Implemented (CP-03M); provisional firmware contract; PENDING verify |
 | Automatic optical assessment | Implemented (CP-04); human verify PENDING |
-| Reliability | Planned (CP-05) |
-| SQLite persistence | Planned (CP-06) |
+| Network recovery and session ordering | Implemented (CP-05); human verify PENDING |
+| SQLite persistence | Implemented (CP-06); human verify PENDING |
 | Frontend integration | Planned (CP-07) |
 | Physical validation | Planned (CP-08) |

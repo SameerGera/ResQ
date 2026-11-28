@@ -207,6 +207,26 @@ final class AssessmentEngine {
     }
   }
 
+  /// Restore records as history. Does not resume a live assessment.
+  void hydrate(Iterable<AssessmentRecord> records) {
+    for (final record in records) {
+      final index = _records.indexWhere((item) => item.id == record.id);
+      if (index >= 0) {
+        _records[index] = record;
+      } else {
+        _records.add(record);
+      }
+    }
+    _records.sort(
+      (a, b) => a.observedAt == b.observedAt
+          ? a.id.compareTo(b.id)
+          : a.observedAt.compareTo(b.observedAt),
+    );
+    while (_records.length > capacity) {
+      _records.removeAt(0);
+    }
+  }
+
   AssessmentProcessResult _snapshot(
     AssessmentPhase phase, {
     required bool live,

@@ -6,6 +6,9 @@ import '../../domain/detection_engine.dart';
 import '../../services/alarm_service.dart';
 import '../../services/monitoring_service.dart';
 import '../../services/wifi_telemetry_service.dart';
+import '../history/history_codec.dart';
+import '../history/history_store.dart';
+import '../history/sqlite_history_store.dart';
 import '../models/assessment_record.dart';
 import '../models/detection_event.dart';
 import '../models/rescue_state.dart';
@@ -18,7 +21,9 @@ final class RescueRepository {
     AssessmentEngine? assessmentEngine,
     AlarmService? alarmService,
     MonitoringService? monitoringService,
-  }) : _telemetry = telemetry ?? WifiTelemetryService() {
+    HistoryStore? history,
+  }) : _telemetry = telemetry ?? WifiTelemetryService(),
+       _history = history ?? SqliteHistoryStore() {
     _detection = detectionEngine ?? DetectionEngine();
     _assessment = assessmentEngine ?? AssessmentEngine();
     _alarm = alarmService ?? AlarmService();
@@ -35,6 +40,11 @@ final class RescueRepository {
   late final AssessmentEngine _assessment;
   late final AlarmService _alarm;
   late final MonitoringService _monitoring;
+  final HistoryStore _history;
+  Future<void> _writeChain = Future<void>.value();
+  int _pendingWrites = 0;
+  AssessmentRecord? _lastPersistedAssessment;
+  static const _maxPendingWrites = 16;
 
   final _clock = Stopwatch()..start();
   final _controller = StreamController<RescueState>.broadcast();
@@ -52,6 +62,7 @@ final class RescueRepository {
   void start() {
     _linkSub = _telemetry.updates.listen(_onLink);
     _emit(_state.copyWith(endpoint: _telemetry.endpoint));
+    unawaited(_restoreHistory());
   }
 
   void setEndpoint(Uri uri) {
@@ -83,6 +94,52 @@ final class RescueRepository {
 
   List<DetectionEvent> getHistory() => _detection.events;
 
+  Future<List<DetectionEvent>> loadDetectionHistory({
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    if (_history.isReady) {
+      try {
+        return await _history.detections(limit: limit, offset: offset);
+      } catch (error) {
+        _noteStorageError(error);
+      }
+    }
+    final items = [..._detection.events]
+      ..sort(
+        (a, b) => HistoryCodec.compareObserved(
+          a.observedAt,
+          a.id,
+          b.observedAt,
+          b.id,
+        ),
+      );
+    return items.skip(offset).take(limit).toList();
+  }
+
+  Future<List<AssessmentRecord>> loadAssessmentHistory({
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    if (_history.isReady) {
+      try {
+        return await _history.assessments(limit: limit, offset: offset);
+      } catch (error) {
+        _noteStorageError(error);
+      }
+    }
+    final items = [..._assessment.records]
+      ..sort(
+        (a, b) => HistoryCodec.compareObserved(
+          a.observedAt,
+          a.id,
+          b.observedAt,
+          b.id,
+        ),
+      );
+    return items.skip(offset).take(limit).toList();
+  }
+
   void setForeground(bool foreground) {
     _foreground = foreground;
     _telemetry.setForeground(foreground);
@@ -100,6 +157,7 @@ final class RescueRepository {
     await _alarm.dispose();
     await _monitoring.dispose();
     await _telemetry.dispose();
+    await _history.close();
     await _controller.close();
   }
 
@@ -164,10 +222,32 @@ final class RescueRepository {
       httpStatus: update.httpStatus,
       errorMessage: update.errorMessage,
       clearError: update.errorMessage == null,
+      lastTelemetrySuccessAt: update.lastSuccessAt,
+      nextRetryDelay: update.nextRetryDelay,
+      clearNextRetry: update.nextRetryDelay == null,
     );
 
     final document = update.document;
-    if (document != null && !update.duplicateSequence) {
+    final refreshLive =
+        document != null &&
+        !update.duplicateSequence &&
+        !update.obsoleteSequence;
+    if (update.bootChanged) {
+      next = next.copyWith(
+        clearRadar: true,
+        clearVitals: true,
+        clearStatus: true,
+        radarFresh: false,
+        vitalsFresh: false,
+        statusFresh: false,
+        clearLastRadar: true,
+        clearLastVitals: true,
+        clearLastStatus: true,
+        clearLiveHeartRate: true,
+        clearLiveSpo2: true,
+      );
+    }
+    if (refreshLive) {
       final now = _clock.elapsedMilliseconds;
       next = next.copyWith(
         deviceInfo: document.deviceInfo,
@@ -187,22 +267,22 @@ final class RescueRepository {
     }
 
     next = _refreshFreshness(next);
-    final monitoring = _foreground && next.connection == ConnectionPhase.ready;
+    final monitoring =
+        _foreground &&
+        (next.connection == ConnectionPhase.ready ||
+            next.connection == ConnectionPhase.recovering);
     next = next.copyWith(monitoringActive: monitoring);
     _emit(next);
     unawaited(_reconcileMonitoring());
-    _evaluateDetection(
-      next,
-      fromLiveNotification: document != null && !update.duplicateSequence,
-    );
-    _evaluateAssessment(
-      _state,
-      fromLiveNotification: document != null && !update.duplicateSequence,
-    );
+    _evaluateDetection(next, fromLiveNotification: refreshLive);
+    _evaluateAssessment(_state, fromLiveNotification: refreshLive);
   }
 
   Future<void> _reconcileMonitoring() async {
-    final want = _foreground && _state.connection == ConnectionPhase.ready;
+    final want =
+        _foreground &&
+        (_state.connection == ConnectionPhase.ready ||
+            _state.connection == ConnectionPhase.recovering);
     _alarm.setOutputsAllowed(want);
     if (_state.monitoringActive != want) {
       _emit(_state.copyWith(monitoringActive: want));
@@ -236,6 +316,10 @@ final class RescueRepository {
     if (result.shouldStartAlarm) {
       unawaited(_playAlarm());
     }
+    final created = result.newEvent;
+    if (created != null) {
+      _enqueueWrite(() => _history.upsertDetection(created));
+    }
   }
 
   void _evaluateAssessment(
@@ -266,6 +350,86 @@ final class RescueRepository {
         historicalHeartRateBpm: result.historicalHeartRateBpm,
         historicalSpo2Percent: result.historicalSpo2Percent,
         historicalMeasuredAt: result.historicalMeasuredAt,
+      ),
+    );
+    final current = result.active ?? result.latest;
+    if (current != null &&
+        HistoryCodec.shouldPersistAssessment(
+          previous: _lastPersistedAssessment,
+          current: current,
+        )) {
+      _lastPersistedAssessment = current;
+      _enqueueWrite(() => _history.upsertAssessment(current));
+    }
+  }
+
+  Future<void> _restoreHistory() async {
+    try {
+      await _history.open();
+      final detections = await _history.detections(limit: 100, offset: 0);
+      final assessments = await _history.assessments(limit: 100, offset: 0);
+      _detection.hydrate(detections);
+      _assessment.hydrate(assessments);
+      if (_disposed) {
+        return;
+      }
+      _emit(
+        _state.copyWith(
+          databaseReady: _history.isReady,
+          persistedDetectionCount: await _history.detectionCount(),
+          persistedAssessmentCount: await _history.assessmentCount(),
+          recentDetections: _detection.events,
+          latestDetection: _detection.latestEvent,
+          recentAssessments: _assessment.records,
+          latestAssessment: _assessment.latest,
+          alarmStatus: _detection.alarmStatus,
+          assessmentPhase: AssessmentPhase.noContact,
+          clearActiveAssessment: true,
+          clearLiveHeartRate: true,
+          clearLiveSpo2: true,
+          clearStorageError: true,
+        ),
+      );
+    } catch (error) {
+      _noteStorageError(error);
+    }
+  }
+
+  void _enqueueWrite(Future<void> Function() write) {
+    if (_pendingWrites >= _maxPendingWrites) {
+      _noteStorageError(StateError('history write backlog'));
+      return;
+    }
+    _pendingWrites++;
+    _writeChain = _writeChain.then((_) async {
+      try {
+        await write();
+        if (!_disposed && _history.isReady) {
+          _emit(
+            _state.copyWith(
+              databaseReady: true,
+              persistedDetectionCount: await _history.detectionCount(),
+              persistedAssessmentCount: await _history.assessmentCount(),
+              clearStorageError: true,
+            ),
+          );
+        }
+      } catch (error) {
+        _noteStorageError(error);
+      } finally {
+        _pendingWrites--;
+      }
+    });
+  }
+
+  void _noteStorageError(Object error) {
+    if (_disposed) {
+      return;
+    }
+    _emit(
+      _state.copyWith(
+        databaseReady: _history.isReady,
+        storageError: error.toString(),
       ),
     );
   }
@@ -308,6 +472,7 @@ final class RescueRepository {
       monitoringActive: false,
       clearError: clearError,
       clearHttpStatus: true,
+      clearNextRetry: true,
       clearLiveHeartRate: true,
       clearLiveSpo2: true,
       assessmentPhase: AssessmentPhase.staleUnavailable,

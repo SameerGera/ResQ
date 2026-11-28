@@ -9,6 +9,7 @@ import 'sensor_packets.dart';
 enum ConnectionPhase {
   disconnected,
   connecting,
+  recovering,
   validatingGatt,
   initializingTelemetry,
   ready,
@@ -51,6 +52,12 @@ final class RescueState {
     this.historicalHeartRateBpm,
     this.historicalSpo2Percent,
     this.historicalMeasuredAt,
+    this.lastTelemetrySuccessAt,
+    this.nextRetryDelay,
+    this.databaseReady = false,
+    this.persistedDetectionCount = 0,
+    this.persistedAssessmentCount = 0,
+    this.storageError,
   });
 
   final ConnectionPhase connection;
@@ -85,6 +92,12 @@ final class RescueState {
   final double? historicalHeartRateBpm;
   final int? historicalSpo2Percent;
   final DateTime? historicalMeasuredAt;
+  final DateTime? lastTelemetrySuccessAt;
+  final Duration? nextRetryDelay;
+  final bool databaseReady;
+  final int persistedDetectionCount;
+  final int persistedAssessmentCount;
+  final String? storageError;
 
   bool get isReady => connection == ConnectionPhase.ready;
 
@@ -145,6 +158,15 @@ final class RescueState {
     int? historicalSpo2Percent,
     DateTime? historicalMeasuredAt,
     bool clearHistorical = false,
+    DateTime? lastTelemetrySuccessAt,
+    bool clearLastTelemetrySuccess = false,
+    Duration? nextRetryDelay,
+    bool clearNextRetry = false,
+    bool? databaseReady,
+    int? persistedDetectionCount,
+    int? persistedAssessmentCount,
+    String? storageError,
+    bool clearStorageError = false,
   }) {
     return RescueState(
       connection: connection ?? this.connection,
@@ -203,6 +225,20 @@ final class RescueState {
       historicalMeasuredAt: clearHistorical
           ? null
           : (historicalMeasuredAt ?? this.historicalMeasuredAt),
+      lastTelemetrySuccessAt: clearLastTelemetrySuccess
+          ? null
+          : (lastTelemetrySuccessAt ?? this.lastTelemetrySuccessAt),
+      nextRetryDelay: clearNextRetry
+          ? null
+          : (nextRetryDelay ?? this.nextRetryDelay),
+      databaseReady: databaseReady ?? this.databaseReady,
+      persistedDetectionCount:
+          persistedDetectionCount ?? this.persistedDetectionCount,
+      persistedAssessmentCount:
+          persistedAssessmentCount ?? this.persistedAssessmentCount,
+      storageError: clearStorageError
+          ? null
+          : (storageError ?? this.storageError),
     );
   }
 }
@@ -218,6 +254,8 @@ ConnectionPhase mapWifiPhase(WifiLinkPhase phase) {
       return ConnectionPhase.disconnected;
     case WifiLinkPhase.connecting:
       return ConnectionPhase.connecting;
+    case WifiLinkPhase.recovering:
+      return ConnectionPhase.recovering;
     case WifiLinkPhase.ready:
       return ConnectionPhase.ready;
     case WifiLinkPhase.disconnecting:
