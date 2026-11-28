@@ -22,6 +22,12 @@ Do not invent hardware measurements or verification results.
 Default deny. Implement only the authorized checkpoint. Reuse existing
 code before adapting, extending, or creating. Smallest correct change.
 
+## COMMUNICATION HARD
+
+No acknowledgements, preambles, routine narration, conversational
+updates, or unsolicited explanations. Execute directly. Report only
+genuine blockers and the final implementation delta.
+
 ## COMPUTE HARD (deny unless the checkpoint prompt explicitly authorizes)
 
 No web browsing/search; no browser/computer-use; no live UI navigation

@@ -149,3 +149,20 @@ does not imply real hardware validation.
 - **Blockers:** Prior NDK environment blocker (unchanged). Git commit/push not authorized.
 - **Deferred work:** Human analyze, `flutter test test/core/sequence_test.dart`, `flutter test test/domain/detection_engine_test.dart`, debug APK after NDK, OnePlus 13R physical steps. Commit after human verification if separately authorized. CP-04 not started.
 - **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).
+
+## CP-03A — 2026-11-28
+
+- **Checkpoint identifier:** CP-03A
+- **Date:** 2026-11-28
+- **Requested implementation:** Correct human debug-APK blockers: unresolved audio/vibration/wakelock packages, two invalid BLE imports, compileSdk 36 vs reactive_ble_mobile 37. Defer device_info_plus Kotlin warning. Persist communication policy. No analyze/test/build, no Git write, no CP-04.
+- **Actual implementation:** Dependencies already declared (`audioplayers` ^6.8.1, `vibration` ^3.2.1, `wakelock_plus` ^1.5.2) and locked. Ran `flutter pub get` (Got dependencies). On-disk imports already `packet_decoder.dart` and `ble_discovery_service.dart`; matching filenames exist; no rename. AGP `com.android.application` 9.3.1; set `compileSdk = 37` only. Alarm/vibration/wake-lock call sites match resolved APIs; no API edits. Asset `assets/audio/detection_alarm.wav` present and declared. COMMUNICATION HARD added to AGENTS.md and SKILL.md.
+- **Exact files created or modified:** `android/app/build.gradle.kts`, `AGENTS.md`, `.cursor/skills/resqsense-checkpoint/SKILL.md`, `context.md`, `contribution-ledger.md`
+- **Existing systems reused:** CP-03 packages, BleConnectionService, AlarmService, MonitoringService.
+- **Dependency changes:** none added. Resolved after `flutter pub get`: audioplayers 6.8.1, vibration 3.2.1, wakelock_plus 1.5.2.
+- **Verification commands:** Agent: `flutter pub get`. Agent did not run analyze/test/build.
+- **Actual verification outcomes:** Not run. PENDING. Human prior APK: FAILED 9m 1s. NDK no longer the observed blocker.
+- **Physical verification status:** PENDING
+- **Known limitations:** device_info_plus Kotlin Gradle Plugin future-compatibility warning deferred. Compilation unverified after this correction.
+- **Blockers:** None remaining in authorized source correction. Human rebuild required.
+- **Deferred work:** Human analyze, tests, debug APK. Git commit/push not authorized. CP-04 not started.
+- **Final checkpoint status:** PARTIAL (corrective implementation done; automated PENDING; physical PENDING).

@@ -19,6 +19,12 @@ authorization.
 
 Confirm on-disk state. Do not restart completed checkpoints.
 
+## Communication
+
+No acknowledgements, preambles, routine narration, conversational
+updates, or unsolicited explanations. Execute directly. Report only
+genuine blockers and the final implementation delta.
+
 ## Human-owned verification
 
 Do not run `flutter build`, `flutter run`, `flutter test`, `dart test`,
