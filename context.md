@@ -4,50 +4,45 @@
 
 - Checkpoint identifier: CP-01
 - Authorized objective: Continuity, Android BLE permissions, physical discovery, Git sync
-- Current execution status: PARTIAL — software implemented; debug APK stopped by human; physical PENDING; Git commit/push pending
+- Current execution status: PARTIAL — software implemented and pushed; debug APK and physical discovery left for human
 - Authorized implementation boundaries: no GATT, telemetry, alarms, or CP-02
 
 ## Completed work
 
-- context.md, AGENTS.md, SKILL.md (handoff + bounded Git)
-- Android BLE permissions; PermissionService; BleDiscoveryService; RescueDevice; matching; diagnostic `lib/main_ble_diagnostic.dart`
-- Dependencies: flutter_reactive_ble 5.6.0, permission_handler 12.0.3, device_info_plus 12.4.0
-- Analyze: no issues. Matching tests: 4 passed
-- Docs/ledger updates for CP-01
+- CP-01 software: permissions, scan lifecycle, diagnostic, handoff policy
+- Local commit `deec1d1` pushed to origin main (`54e16e5..deec1d1`)
 
 ## Work in progress
 
-- Checkpoint Git commit and `git push origin main`
-- Debug APK / `flutter run -t lib/main_ble_diagnostic.dart` left for human
-- Physical ESP32 discovery left for human
+- None in agent. Human: `flutter run -t lib/main_ble_diagnostic.dart` on OnePlus 13R with real ESP32
 
 ## Verification
 
-- Executed: Git preflight; `flutter pub get`; dart format CP-01 Dart; `flutter analyze` CP-01 sources (no issues); `flutter test test/services/ble_discovery_matching_test.dart` (4 passed)
-- Stopped: `flutter build apk --debug -t lib/main_ble_diagnostic.dart` (human requested stop; Gradle assembleDebug was in progress)
+- Analyze: no issues. Matching tests: 4 passed
+- Debug APK: stopped by human during assembleDebug; not completed
 - Physical validation status: PENDING
 
 ## Blockers and limitations
 
-- Debug APK not completed in this session (human-deferred)
-- Firmware advertising not observed
+- Physical ESP32 not observed
+- Debug APK not built in this session
 - SECURITY ARCHITECTURE: HUMAN REQUIREMENTS PENDING
-- Discovery is not authentication or GATT validation
+- Discovery is not GATT validation or authentication
 
 ## Git state
 
 - Branch: main
-- Baseline: 54e16e5
+- Checkpoint commit: deec1d1
 - Origin: https://github.com/SameerGera/ResQ.git
-- Pending: CP-01 commit and push
+- Push: succeeded `54e16e5..deec1d1  main -> main`
+- Note: this context.md hash note is post-push local handoff; do not make a follow-up commit solely to record the hash
 
 ## Resume instructions
 
-- Do not restart CP-00 or CP-01 software implementation
-- Do not start CP-02
-- Human: USB OnePlus 13R, `flutter run -t lib/main_ble_diagnostic.dart`, scan real ESP32
-- If Git not finished: stage CP-01 paths, commit `feat(ble): add Android device discovery (CP-01)`, `git push origin main`
+- Do not reimplement CP-01 software
+- Do not start CP-02 until a human CP-02 prompt
+- Next human action: USB debug, grant BLE permissions, scan `ResQsense-01`
 
 ## Canonical references
 
-- AGENTS.md, this file, docs/IMPLEMENTATION_PLAN.md CP-01, contribution-ledger.md, lib/core/protocol/ble_uuids.dart, lib/services/ble_discovery_service.dart
+- AGENTS.md, docs/IMPLEMENTATION_PLAN.md CP-01, contribution-ledger.md CP-01, lib/services/ble_discovery_service.dart, lib/main_ble_diagnostic.dart
