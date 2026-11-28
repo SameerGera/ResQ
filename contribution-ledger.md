@@ -1,5 +1,9 @@
 # Contribution ledger
 
+Public product narrative: `README.md`. This ledger stays chronological
+implementation and verification evidence. Do not treat README as a defect log.
+
+
 Append-only chronological checkpoint entries. Do not rewrite history.
 Do not invent verification.
 
@@ -450,3 +454,18 @@ flutter build apk --debug -t lib/main.dart
 - **Pending:** Human compile, tests, upload, wiring and UART format
   confirmation. Generic ASCII presence stays unclassified with null
   typed measurements and is ineligible for v1 app alerts.
+
+## DOC-README — 2026-11-29
+
+- **Requested:** Product-oriented public README for evaluation and
+  portfolio. Vision, architecture, capabilities, engineering
+  decisions, interface, reproducible setup. Experimental prototype.
+  No invented tests, measurements, benchmarks or physical validation.
+  Defects stay in `context.md` / this ledger. No core app or firmware
+  edits.
+- **Actual:** Replaced checkpoint-style `README.md` with a product
+  narrative (SoftAP JSON, firmware + Flutter, Stitch field UI, setup
+  commands). Added a one-line split of public vs internal docs at the
+  top of `context.md` and this ledger. Implementation files untouched.
+- **Verification:** Documentation-only. No analyze, tests, APK or
+  hardware. PENDING human README review.

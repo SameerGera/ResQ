@@ -1,5 +1,9 @@
 # ResQsense - Active Execution Context
 
+Public product overview: `README.md`. This file and `contribution-ledger.md`
+keep verification status, defects and deferred work. Do not paste that
+inventory into the public README.
+
 ## HW-04
 
 - HW-04R confirmed the persisted binary/ASCII runtime, configuration and
@@ -106,8 +110,9 @@
 
 ## Git
 
-- Local main at `7412805`; cached `origin/main` at the same commit.
-  No upstream configured. Authorized fetch and push URLs matched.
-- Checkpoint changes are unstaged. The pre-existing Android Kotlin cache was
-  excluded through its ignore rule. No Git staging, commit or push.
-- STOP at human verification. CP-07B remains unauthorized.
+- Local `main` HEAD `baca759` (`firmware for esp`) at documentation
+  rewrite. DOC-README changed `README.md`, `context.md`,
+  `contribution-ledger.md` only; uncommitted. App and firmware paths
+  were not edited in that pass. No staging, commit or push.
+- STOP. Physical/app verification remains human-owned. CP-07B remains
+  unauthorized unless a later prompt grants it.
