@@ -3,7 +3,9 @@
 Planned API for the separately developed frontend. CP-03M active
 transport is SoftAP HTTP JSON. The operator joins SSID `ResQsense-01`
 in Android Wi-Fi settings. `RescueRepository.connect` starts 1 Hz GET
-polling. Monitoring starts from READY + foreground.
+polling in the foreground through one application-owned client.
+Set/connect accepts the provisional `http://192.168.4.1/telemetry`
+endpoint. Recovering stays scheduled only while in the foreground.
 `acknowledgeAlarm` and in-memory `getHistory` remain. CP-04 adds
 automatic optical assessment from firmware contact/measurement
 status. Diagnostic: `lib/main_wifi_diagnostic.dart`.
@@ -25,7 +27,7 @@ abstract class RescueRepository {
 
   Future<void> disconnect();
 
-  Future<List<DetectionEvent>> getHistory();
+  List<DetectionEvent> getHistory();
 
   Future<List<DetectionEvent>> loadDetectionHistory({int limit, int offset});
 
@@ -34,6 +36,11 @@ abstract class RescueRepository {
 ```
 
 BLE `scanDevices` is retired.
+
+History pages are oldest-first, ordered by observation timestamp then
+record ID. Use `limit` from 0 to 100 and a nonnegative `offset`.
+`AssessmentCompletion.interrupted` describes an episode without an
+observed, continuous contact end. Restored assessments are historical.
 
 ## Planned RescueState fields
 

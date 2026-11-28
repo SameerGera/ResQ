@@ -239,3 +239,80 @@ does not imply real hardware validation.
 - **Blockers:** Compilation unverified.
 - **Deferred work:** Human tests/APK/restart check. CP-07 not started.
 - **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).
+
+
+## SEC-QA-01 - 2026-11-28
+
+- **Scope:** Reviewed the active diagnostic backend through CP-06, its configuration,
+  direct callers, and resolved Android plugins. The CP-03M to CP-06 implementations
+  exist in source. The default app target is separate from the Wi-Fi diagnostic.
+- **Baseline:** main at `7412805`; cached `origin/main` at the same commit.
+  Effective fetch and push URLs matched the authorized remote. No upstream is
+  configured. The pre-existing Android Kotlin build cache is now ignored.
+
+| ID | Severity | Location and failure scenario | Correction | Required verification |
+| --- | --- | --- | --- | --- |
+| SEC-QA-01-01 | Critical | `json_telemetry_decoder.dart`, `rescue_repository.dart` — An unhealthy optical sensor could publish live values and malformed optics could suppress valid radar. Omitted optics left prior values visible. | Gate values on health, contact, status and encoding bounds. Invalidate missing or malformed channels independently and publish combined state atomically. | Decoder regressions and physical missing-section, unhealthy and optical-transition checks. |
+| SEC-QA-01-02 | High | `wifi_telemetry_service.dart`, `wifi_transport.dart`, `recovery_backoff.dart` — Slow bodies or drains could stall the poller, old work could survive stop, and an arbitrary endpoint or UI reconnect could bypass expected request boundaries. | Approve one URI, bypass proxies, reject redirects, enforce a total deadline and a streamed size cap, close cancelled sockets, schedule one request and retain bounded 429 cooldowns. | Deterministic service regressions and SoftAP drop/rejoin, background and repeated Connect checks. |
+| SEC-QA-01-03 | High | `session_ordering.dart`, `detection_engine.dart` — Reconnect reset sequence state, a previously seen boot could replace the current boot, and the alarm deduplication set grew with every episode. | Retain sequence state across reconnect, reject recently retired boots, and track bounded uint32 episode watermarks. Keep freshness on the monotonic clock. | Wraparound, retired-boot, duplicate and obsolete episode regressions. Confirm real reboot identity. |
+| SEC-QA-01-04 | High | `alarm_service.dart`, `monitoring_service.dart`, `rescue_repository.dart` — Late preparation or cancellation could restart an old alert or stop a newer one, and an older wake-lock call could undo the new lifecycle state. | Serialize each native output independently, use generation checks before playback, discard stale diagnostics and order wake-lock changes. | Alarm preparation/cancellation and plugin failure regressions. Check stop, acknowledgement, wake lock and disposal on Android. |
+| SEC-QA-01-05 | High | `assessment_engine.dart`, `assessment_record.dart`, `rescue_state.dart` — Cached values could update history or finish an active record after a gap or reboot. A partial sample could inherit the other sensor value and timestamp. | Require fresh packets for changes, interrupt discontinuous episodes, require a matching observed contact end, and keep historical values from one sample. | Assessment gap, completed-episode and partial-sample regressions. Check normal release and interrupted episodes with the probe. |
+| SEC-QA-01-06 | High | `rescue_repository.dart`, `history_codec.dart`, `sqlite_history_store.dart` — Startup restored the oldest page and could overwrite live state; teardown could close with writes pending; newer valid values could be skipped. | Restore newest records once within a bounded startup gate. Normalize previously active rows, coalesce pending updates by ID, report storage failures and drain accepted writes before closing. | History and codec regressions. Verify real SQLite persistence after restart, interruption, and re-observation of an existing episode. |
+| SEC-QA-01-07 | Medium | Android manifest, network and backup XML, app Gradle, and ignore rules — History was eligible for backup and release used the debug signing key. | Deny general cleartext, exclude databases from backup and transfer, remove debug release signing and ignore local credential files and the Kotlin cache. | Inspect the merged APK manifest and XML; check signing before future release. |
+| SEC-QA-01-08 | Medium | README, diagnostic and frontend contract — Backend status and the documented history return type diverged from source. Startup lifecycle and endpoint rejection needed explicit diagnostic behavior. | Correct the API and active Wi-Fi command documentation. Apply foreground policy to the diagnostic and report invalid inputs. | Build the Wi-Fi entry point and confirm the safe endpoint/error states on Android. |
+
+- **Regression files:** `test/core/alarm_service_test.dart`,
+  `test/core/wifi_telemetry_service_test.dart`; extended reliability, history,
+  assessment, detection and JSON decoder tests.
+- **Dependencies:** Unchanged. Resolved Android modules showed no direct
+  compileSdk requirement above the installed Flutter app default of 36.
+  `device_info_plus` remains transitive. No active BLE package imports.
+- **Evidence:** Dart formatting succeeded. Source inspection checked existing
+  imports, changed direct callers, package resolution, manifest XML and the
+  declared WAV. No app build, static analysis or tests ran. Prior failed
+  Android builds, including the obsolete BLE entry-point failure, are preserved.
+- **Blocking and deferred:** Firmware JSON and timing provisional. Authenticated
+  telemetry and process-restart anti-replay require firmware agreement and
+  secure provisioning. Firmware-side rate enforcement and dependency advisories
+  remain pending. No frontend integration.
+- **Verification and final status:** IMPLEMENTED AT SOURCE / PARTIAL. Use the
+  commands in `docs/SECURITY.md`. Analysis, targeted tests, Wi-Fi APK, Android
+  configuration, SQLite, and physical probe acceptance remain PENDING.
+  No staging, commit, or push.
+
+
+## SEC-QA-02 - 2026-11-28
+
+- **Human evidence before this patch:** `flutter test` reported 58 passed
+  and 8 failures in approximately 35 seconds. SEC-QA-01 remains PARTIAL.
+- **Production correction:** `lib/domain/detection_engine.dart` now passes
+  nullable identifiers to eligibility checks. The validated boot record
+  supplies event identity and deduplication after eligibility succeeds.
+- **Test corrections:** `test/domain/detection_engine_test.dart` imports
+  the production result model and checks stale-then-fresh alert eligibility.
+  `test/core/wifi_telemetry_service_test.dart` dispatches each initial
+  zero-duration poll using `pump(Duration.zero)`. The installed Flutter
+  binding advances fake timers only when a duration is supplied. All four
+  cases had been asserting before the poll ran. Existing assertions,
+  positive time advances and production transport are unchanged.
+- **Status:** Corrections applied and Dart files formatted. Test rerun
+  PENDING. No builds, analyzers, device execution, or Git writes.
+
+```powershell
+flutter test test/core/reliability_test.dart test/core/alarm_service_test.dart test/data/history_codec_test.dart test/domain/detection_engine_test.dart test/core/wifi_telemetry_service_test.dart
+```
+
+## SEC-QA-03 - 2026-11-28
+
+- **Human evidence:** `flutter test` reported 95 passed and 1 failed
+  in approximately 8 seconds. Previous failures were absent.
+- **Failure:** `test/core/wifi_telemetry_service_test.dart:90` expected
+  `decodeRejected == true` for the oversized body. The size check exits
+  the body loop, which awaits stream cancellation before the rejection
+  is reported. The `Stream.value` fixture used the SDK's shared root-zone
+  cancellation future, outside the fake-async pump.
+- **Correction:** The oversized fixture now completes cancellation in
+  the test zone. It still emits the same oversized chunk. Assertions,
+  production limits, deadlines and recovery are unchanged.
+- **Verification:** PENDING. Human command:
+  `flutter test test/core/wifi_telemetry_service_test.dart --plain-name "oversized and unfinished bodies preserve unavailable telemetry"`.

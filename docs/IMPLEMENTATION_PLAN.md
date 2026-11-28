@@ -101,7 +101,17 @@ Physical verification is tracked independently of automated checks.
 - **Automated verification status:** PENDING
 - **Physical verification status:** PENDING
 
-## CP-07 — Frontend integration
+## SEC-QA-01 - Backend correctness and security
+
+- **Scope:** Review and targeted correction of the active backend through CP-06.
+- **Implementation status:** Source corrections and regression cases authored.
+- **Automated verification status:** PENDING. Build the Wi-Fi diagnostic.
+- **Physical verification status:** PENDING. Firmware compatibility is provisional.
+- **Security gates:** Firmware authentication is BLOCKED on the wire and key
+  contract. Firmware rate enforcement and current dependency advisories remain
+  PENDING. See `docs/SECURITY.md` for the human verification procedure.
+
+## CP-07 - Frontend integration
 
 - **Objective:** Separate frontend consumes real backend state.
 - **Scope:** Planned `RescueRepository` contract; no duplicated BLE or

@@ -65,8 +65,17 @@ CREATE TABLE assessments (
           'CREATE INDEX assessments_observed ON assessments(observed_at_ms, id)',
         );
       },
-      onUpgrade: (db, oldVersion, newVersion) async {
-        // Non-destructive placeholder. v1 has no upgrades.
+      onOpen: (db) async {
+        // The previous process cannot still own an active assessment.
+        await db.update(
+          'assessments',
+          {
+            'phase': AssessmentPhase.staleUnavailable.name,
+            'completion': AssessmentCompletion.interrupted.name,
+          },
+          where: 'completion = ?',
+          whereArgs: [AssessmentCompletion.active.name],
+        );
       },
     );
   }

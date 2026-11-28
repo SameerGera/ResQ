@@ -10,12 +10,14 @@ final class JsonTelemetryDocument {
     required this.deviceStatus,
     required this.radar,
     this.vitals,
+    this.hasInvalidSensor = false,
   });
 
   final int sequence;
   final DeviceInfoPacket deviceInfo;
   final DeviceStatusPacket deviceStatus;
-  final RadarPacket radar;
+  final RadarPacket? radar;
+  final bool hasInvalidSensor;
   final VitalPacket? vitals;
 }
 
@@ -54,7 +56,9 @@ final class JsonTelemetryDecoder {
       return const JsonDecodeFailure('invalid protocolVersion');
     }
     final sequence = map[WifiTransport.kSequence];
-    if (sequence is! int || sequence < 0) {
+    if (sequence is! int ||
+        sequence < 0 ||
+        sequence > WifiTransport.maxSequence) {
       return const JsonDecodeFailure('invalid sequence');
     }
     final uptimeMs = map[WifiTransport.kUptimeMs];
@@ -62,113 +66,48 @@ final class JsonTelemetryDecoder {
       return const JsonDecodeFailure('invalid uptimeMs');
     }
     final bootId = map[WifiTransport.kBootId];
-    if (bootId is! String || bootId.isEmpty) {
+    if (bootId is! String ||
+        bootId.trim().isEmpty ||
+        bootId.length > 128 ||
+        _unsafeBootId.hasMatch(bootId)) {
       return const JsonDecodeFailure('invalid bootId');
     }
 
     final radarRaw = map[WifiTransport.kRadar];
-    if (radarRaw is! Map) {
-      return const JsonDecodeFailure('missing radar object');
-    }
-    final radarMap = Map<String, Object?>.from(radarRaw);
-    final radarHealth = _health(radarMap[WifiTransport.kHealth]);
-    final target = _target(radarMap[WifiTransport.kTarget]);
-    final episode = radarMap[WifiTransport.kDetectionEpisode];
-    if (radarHealth == null ||
-        target == null ||
-        episode is! int ||
-        episode < 0) {
-      return const JsonDecodeFailure('invalid radar essential fields');
-    }
-
-    final radarHeader = PacketHeader(
-      protocolVersion: version,
-      packetType: PacketType.radarData,
-      sequenceNumber: sequence % 65536,
-      uptimeMs: uptimeMs,
-    );
-    final radar = RadarPacket(
-      header: radarHeader,
-      health: radarHealth,
-      target: target,
-      movingDistanceCm: _optInt(radarMap[WifiTransport.kMovingDistanceCm]),
-      stationaryDistanceCm: _optInt(
-        radarMap[WifiTransport.kStationaryDistanceCm],
-      ),
-      movingEnergy: _optInt(radarMap[WifiTransport.kMovingEnergy]),
-      stationaryEnergy: _optInt(radarMap[WifiTransport.kStationaryEnergy]),
-      detectionEpisode: episode,
-      presence: _presence(radarHealth, target),
-    );
-
-    VitalPacket? vitals;
-    SensorHealth opticalHealth = SensorHealth.unknown;
     final opticalRaw = map[WifiTransport.kOptical];
-    if (opticalRaw != null) {
-      if (opticalRaw is! Map) {
-        return const JsonDecodeFailure('optical is not an object');
-      }
-      final opticalMap = Map<String, Object?>.from(opticalRaw);
-      final parsedHealth = _health(opticalMap[WifiTransport.kHealth]);
-      final contact = _contact(opticalMap[WifiTransport.kContact]);
-      final status = _measurement(opticalMap[WifiTransport.kStatus]);
-      final contactEpisode = opticalMap[WifiTransport.kContactEpisode];
-      final acquisition = opticalMap[WifiTransport.kAcquisitionDurationSeconds];
-      if (parsedHealth == null ||
-          contact == null ||
-          status == null ||
-          contactEpisode is! int ||
-          contactEpisode < 0 ||
-          acquisition is! int ||
-          acquisition < 0) {
-        return const JsonDecodeFailure('invalid optical essential fields');
-      }
-      opticalHealth = parsedHealth;
-      final hr = _optNum(opticalMap[WifiTransport.kHeartRateBpm]);
-      final spo2 = _optInt(opticalMap[WifiTransport.kSpo2Percent]);
-      vitals = VitalPacket(
-        header: PacketHeader(
-          protocolVersion: version,
-          packetType: PacketType.vitalData,
-          sequenceNumber: sequence % 65536,
-          uptimeMs: uptimeMs,
-        ),
-        status: status,
-        contact: contact,
-        heartRateBpm: hr,
-        spo2Percent: spo2,
-        heartRateValid: hr != null,
-        spo2Valid: spo2 != null,
-        contactEpisode: contactEpisode,
-        acquisitionDurationSeconds: acquisition,
-      );
+    final radar = _radar(radarRaw, version, sequence, uptimeMs);
+    final optical = _optical(opticalRaw, version, sequence, uptimeMs);
+    final invalidRadar = radar == null;
+    final invalidOptical = opticalRaw != null && optical == null;
+    if (radar == null && optical == null) {
+      return const JsonDecodeFailure('no valid sensor sections');
     }
 
     final infoHeader = PacketHeader(
       protocolVersion: version,
       packetType: PacketType.deviceInfo,
-      sequenceNumber: sequence % 65536,
+      sequenceNumber: sequence,
       uptimeMs: uptimeMs,
     );
     final deviceInfo = DeviceInfoPacket(
       header: infoHeader,
       bootIdentifier: bootId,
-      firmwareMajor: _optInt(map[WifiTransport.kFirmwareMajor]),
-      firmwareMinor: _optInt(map[WifiTransport.kFirmwareMinor]),
-      firmwarePatch: _optInt(map[WifiTransport.kFirmwarePatch]),
+      firmwareMajor: _optInt(map[WifiTransport.kFirmwareMajor], 255),
+      firmwareMinor: _optInt(map[WifiTransport.kFirmwareMinor], 255),
+      firmwarePatch: _optInt(map[WifiTransport.kFirmwarePatch], 255),
     );
 
     final statusHeader = PacketHeader(
       protocolVersion: version,
       packetType: PacketType.deviceStatus,
-      sequenceNumber: sequence % 65536,
+      sequenceNumber: sequence,
       uptimeMs: uptimeMs,
     );
     final deviceStatus = DeviceStatusPacket(
       header: statusHeader,
       bootIdentifier: bootId,
-      radarHealth: radarHealth,
-      opticalHealth: opticalHealth,
+      radarHealth: radar?.health ?? SensorHealth.unknown,
+      opticalHealth: optical?.health ?? SensorHealth.unknown,
     );
 
     return JsonDecodeSuccess(
@@ -177,7 +116,106 @@ final class JsonTelemetryDecoder {
         deviceInfo: deviceInfo,
         deviceStatus: deviceStatus,
         radar: radar,
-        vitals: vitals,
+        vitals: optical?.packet,
+        hasInvalidSensor: invalidRadar || invalidOptical,
+      ),
+    );
+  }
+
+  static RadarPacket? _radar(
+    Object? raw,
+    int version,
+    int sequence,
+    int uptimeMs,
+  ) {
+    if (raw is! Map<String, dynamic>) return null;
+    final health = _health(raw[WifiTransport.kHealth]);
+    final target = _target(raw[WifiTransport.kTarget]);
+    final episode = _optInt(raw[WifiTransport.kDetectionEpisode], 0xffffffff);
+    if (health == null || target == null || episode == null) return null;
+    final available =
+        health == SensorHealth.ok && target != TargetState.unknown;
+    return RadarPacket(
+      header: PacketHeader(
+        protocolVersion: version,
+        packetType: PacketType.radarData,
+        sequenceNumber: sequence,
+        uptimeMs: uptimeMs,
+      ),
+      health: health,
+      target: available ? target : TargetState.unknown,
+      movingDistanceCm: available
+          ? _optInt(raw[WifiTransport.kMovingDistanceCm], 65534)
+          : null,
+      stationaryDistanceCm: available
+          ? _optInt(raw[WifiTransport.kStationaryDistanceCm], 65534)
+          : null,
+      movingEnergy: available
+          ? _optInt(raw[WifiTransport.kMovingEnergy], 100)
+          : null,
+      stationaryEnergy: available
+          ? _optInt(raw[WifiTransport.kStationaryEnergy], 100)
+          : null,
+      detectionEpisode: episode,
+      presence: _presence(health, target),
+    );
+  }
+
+  static ({SensorHealth health, VitalPacket packet})? _optical(
+    Object? raw,
+    int version,
+    int sequence,
+    int uptimeMs,
+  ) {
+    if (raw is! Map<String, dynamic>) return null;
+    final health = _health(raw[WifiTransport.kHealth]);
+    final contact = _contact(raw[WifiTransport.kContact]);
+    final status = _measurement(raw[WifiTransport.kStatus]);
+    final episode = _optInt(raw[WifiTransport.kContactEpisode], 0xffffffff);
+    final acquisition = _optInt(
+      raw[WifiTransport.kAcquisitionDurationSeconds],
+      65535,
+    );
+    if (health == null ||
+        contact == null ||
+        status == null ||
+        episode == null ||
+        acquisition == null) {
+      return null;
+    }
+    final measuring =
+        health == SensorHealth.ok &&
+        contact == OpticalContactState.confirmed &&
+        status == MeasurementStatus.valid;
+    final rawRate = raw[WifiTransport.kHeartRateBpm];
+    final hr =
+        measuring &&
+            rawRate is num &&
+            rawRate.isFinite &&
+            rawRate > 0 &&
+            rawRate <= 6553.4
+        ? rawRate.toDouble()
+        : null;
+    final spo2 = measuring
+        ? _optInt(raw[WifiTransport.kSpo2Percent], 100)
+        : null;
+    return (
+      health: health,
+      packet: VitalPacket(
+        header: PacketHeader(
+          protocolVersion: version,
+          packetType: PacketType.vitalData,
+          sequenceNumber: sequence,
+          uptimeMs: uptimeMs,
+        ),
+        contact: contact,
+        status: status,
+        heartRateBpm: hr,
+        spo2Percent: spo2,
+        heartRateValid: hr != null,
+        spo2Valid: spo2 != null,
+        contactEpisode: episode,
+        acquisitionDurationSeconds: acquisition,
       ),
     );
   }
@@ -210,28 +248,10 @@ final class JsonTelemetryDecoder {
     return MeasurementStatus.fromWire(value);
   }
 
-  static int? _optInt(Object? value) {
-    if (value == null) {
-      return null;
-    }
-    if (value is int) {
-      return value;
-    }
-    return null;
-  }
+  static final _unsafeBootId = RegExp(r'[\x00-\x1f\x7f]');
 
-  static double? _optNum(Object? value) {
-    if (value == null) {
-      return null;
-    }
-    if (value is int) {
-      return value.toDouble();
-    }
-    if (value is double) {
-      return value;
-    }
-    return null;
-  }
+  static int? _optInt(Object? value, int max) =>
+      value is int && value >= 0 && value <= max ? value : null;
 
   static RadarPresence _presence(SensorHealth health, TargetState target) {
     if (health != SensorHealth.ok || target == TargetState.unknown) {

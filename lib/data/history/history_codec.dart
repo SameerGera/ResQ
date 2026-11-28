@@ -96,15 +96,18 @@ abstract final class HistoryCodec {
     if (previous.completion != current.completion) {
       return true;
     }
-    if (current.phase == AssessmentPhase.contactEnded ||
-        current.phase == AssessmentPhase.sensorError) {
-      return previous.phase != current.phase;
-    }
-    if (previous.lastValidMeasurementAt == null &&
-        current.lastValidMeasurementAt != null) {
+    if (previous.phase != current.phase ||
+        previous.contact != current.contact ||
+        previous.measurement != current.measurement ||
+        previous.latestValidHeartRateBpm != current.latestValidHeartRateBpm ||
+        previous.latestValidSpo2Percent != current.latestValidSpo2Percent) {
       return true;
     }
-    return false;
+    final sampledAt = current.lastValidMeasurementAt;
+    final previousSample = previous.lastValidMeasurementAt;
+    return sampledAt != null &&
+        (previousSample == null ||
+            sampledAt.difference(previousSample) >= const Duration(seconds: 5));
   }
 
   static int compareObserved(DateTime a, String idA, DateTime b, String idB) {

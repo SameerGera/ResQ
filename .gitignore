@@ -33,6 +33,17 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Local credentials
+.env
+.env.*
+!.env.example
+local.properties
+key.properties
+*.keystore
+*.jks
+*.p12
+*.pfx
+
 # Symbolication related
 app.*.symbols
 

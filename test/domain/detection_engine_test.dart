@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resqsense/data/models/detection_event.dart';
 import 'package:resqsense/data/models/rescue_state.dart';
 import 'package:resqsense/data/models/sensor_packets.dart';
 import 'package:resqsense/domain/detection_engine.dart';
@@ -101,6 +102,8 @@ void main() {
     final engine = DetectionEngine();
     final result = eval(engine, packet: radar(), fresh: false);
     expect(result.newEvent, isNull);
+    final fresh = eval(engine, packet: radar());
+    expect(fresh.shouldStartAlarm, isTrue);
   });
 
   test('unhealthy radar does not generate an event', () {
@@ -182,6 +185,15 @@ void main() {
     expect(engine.events.length, 3);
     expect(engine.events.first.episode, 2);
     expect(engine.events.last.episode, 4);
+  });
+
+  test('older episodes cannot alert after leaving recent history', () {
+    final engine = DetectionEngine(capacity: 1);
+    eval(engine, packet: radar(episode: 10));
+    eval(engine, packet: radar(episode: 11));
+    final late = eval(engine, packet: radar(episode: 10));
+    expect(late.shouldStartAlarm, isFalse);
+    expect(late.events.single.episode, 11);
   });
 
   test('cached snapshot is not treated as a live detection', () {

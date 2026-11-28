@@ -7,6 +7,7 @@ import 'package:resqsense/data/models/rescue_state.dart';
 import 'package:resqsense/data/models/sensor_packets.dart';
 import 'package:resqsense/data/repositories/rescue_repository.dart';
 import 'package:resqsense/domain/detection_engine.dart';
+import 'package:resqsense/domain/assessment_engine.dart';
 
 DetectionEvent detection({
   String id = 'ResQsense-01|boot-a|1',
@@ -133,13 +134,65 @@ void main() {
     expect(result.events.length, 1);
   });
 
-  test('database failure preserving live monitoring', () {
+  test('database restore failure remains isolated from link state', () async {
     final repository = RescueRepository(history: FailingHistoryStore());
+    final failed = repository.state.firstWhere(
+      (state) => state.storageError != null,
+    );
     repository.start();
-    expect(repository.current.connection, ConnectionPhase.disconnected);
-    expect(repository.current.monitoringActive, isFalse);
-    repository.setForeground(true);
-    expect(repository.current.connection, isNot(ConnectionPhase.error));
+    final state = await failed;
+    expect(state.databaseReady, isFalse);
+    expect(state.connection, ConnectionPhase.disconnected);
+    await repository.dispose();
+  });
+
+  test(
+    'startup restores newest history and keeps alarm acknowledged',
+    () async {
+      final store = MemoryHistoryStore();
+      final start = DateTime.utc(2026, 11, 28);
+      for (var i = 0; i < 103; i++) {
+        await store.upsertDetection(
+          DetectionEvent(
+            id: 'ResQsense-01|boot-a|$i',
+            deviceId: 'ResQsense-01',
+            bootIdentifier: 'boot-a',
+            episode: i,
+            observedAt: start.add(Duration(seconds: i)),
+            target: TargetState.moving,
+            movingDistanceCm: null,
+            stationaryDistanceCm: null,
+            movingEnergy: null,
+            stationaryEnergy: null,
+          ),
+        );
+      }
+      final repository = RescueRepository(history: store);
+      final restored = repository.state.firstWhere(
+        (state) => state.databaseReady,
+      );
+      repository.start();
+      repository.start();
+      final state = await restored;
+      expect(state.persistedDetectionCount, 103);
+      expect(state.recentDetections.length, 100);
+      expect(state.recentDetections.first.episode, 3);
+      expect(state.latestDetection?.episode, 102);
+      expect(state.alarmStatus, AlarmStatus.acknowledged);
+      await repository.dispose();
+    },
+  );
+
+  test('restored interrupted assessment is historical and serializable', () {
+    final engine = AssessmentEngine()..hydrate([assessment()]);
+    expect(engine.active, isNull);
+    final archived = engine.latest!;
+    expect(archived.completion, AssessmentCompletion.interrupted);
+    final restored = HistoryCodec.assessmentFromRow(
+      HistoryCodec.assessmentToRow(archived),
+    );
+    expect(restored.completion, AssessmentCompletion.interrupted);
+    expect(restored.latestValidHeartRateBpm, 71);
   });
 
   test('ordinary assessment updates are coalesced', () {
@@ -152,6 +205,13 @@ void main() {
       HistoryCodec.shouldPersistAssessment(
         previous: first,
         current: first.copyWith(completion: AssessmentCompletion.completed),
+      ),
+      isTrue,
+    );
+    expect(
+      HistoryCodec.shouldPersistAssessment(
+        previous: first,
+        current: first.copyWith(latestValidHeartRateBpm: 79),
       ),
       isTrue,
     );

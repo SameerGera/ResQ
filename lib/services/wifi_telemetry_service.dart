@@ -47,335 +47,288 @@ final class WifiLinkUpdate {
   final String? errorMessage;
 }
 
-/// Single application-level SoftAP HTTP poller. dart:io only.
+/// Single application-level SoftAP HTTP poller.
 final class WifiTelemetryService {
   WifiTelemetryService({
     JsonTelemetryDecoder decoder = const JsonTelemetryDecoder(),
-    HttpClient? client,
+    HttpClient Function()? clientFactory,
     RecoveryBackoff? backoff,
     SessionOrdering? ordering,
     SessionGeneration? session,
+    Duration Function()? monotonicNow,
   }) : _decoder = decoder,
-       _client = client ?? HttpClient(),
+       _clientFactory = clientFactory ?? HttpClient.new,
        _backoff = backoff ?? RecoveryBackoff(),
        _ordering = ordering ?? SessionOrdering(),
-       _session = session ?? SessionGeneration() {
-    _client.connectionTimeout = WifiTransport.connectTimeout;
-    _client.idleTimeout = WifiTransport.responseTimeout;
-    _client.maxConnectionsPerHost = 1;
-  }
+       _session = session ?? SessionGeneration(),
+       _monotonicNow = monotonicNow;
 
   final JsonTelemetryDecoder _decoder;
-  final HttpClient _client;
+  final HttpClient Function() _clientFactory;
   final RecoveryBackoff _backoff;
   final SessionOrdering _ordering;
   final SessionGeneration _session;
   final _updates = StreamController<WifiLinkUpdate>.broadcast();
+  final _clock = Stopwatch()..start();
+  final Duration Function()? _monotonicNow;
+  Duration get _now => _monotonicNow?.call() ?? _clock.elapsed;
 
-  Stream<WifiLinkUpdate> get updates => _updates.stream;
-
-  Timer? _pollTimer;
-  Timer? _recoveryTimer;
+  Timer? _timer;
+  HttpClient? _client;
   bool _foreground = true;
+  bool _requested = false;
   bool _inFlight = false;
   bool _disposed = false;
-  Uri _endpoint = WifiTransport.defaultUri;
+  Duration _notBefore = Duration.zero;
   WifiLinkPhase _phase = WifiLinkPhase.disconnected;
   DateTime? _lastSuccessAt;
-  Duration? _nextRetryDelay;
 
-  Uri get endpoint => _endpoint;
-
-  void setEndpoint(Uri uri) {
-    _endpoint = uri;
-  }
+  Stream<WifiLinkUpdate> get updates => _updates.stream;
+  Uri get endpoint => WifiTransport.defaultUri;
+  int get generation => _session.generation;
 
   void setForeground(bool foreground) {
+    if (_disposed || foreground == _foreground) return;
     _foreground = foreground;
     if (!foreground) {
-      _recoveryTimer?.cancel();
-      _recoveryTimer = null;
-      return;
-    }
-    if (_session.isActive &&
-        _phase == WifiLinkPhase.recovering &&
-        _recoveryTimer == null) {
-      _rescheduleCurrentBackoff(_session.generation);
+      _cancelWork();
+    } else if (_requested) {
+      _beginPolling();
     }
   }
 
   Future<void> connect([Uri? uri]) async {
-    if (_disposed) {
+    if (_disposed ||
+        (uri != null && !WifiTransport.isApprovedEndpoint(uri)) ||
+        _requested) {
       return;
     }
-    if (uri != null) {
-      _endpoint = uri;
-    }
-    await stop();
-    final generation = _session.begin();
-    _ordering.reset();
-    _backoff.reset();
-    _nextRetryDelay = null;
+    _requested = true;
+    if (_foreground) _beginPolling();
+  }
+
+  void _beginPolling() {
+    _session.begin();
     _phase = WifiLinkPhase.connecting;
-    _emit(
-      WifiLinkUpdate(
-        generation: generation,
-        phase: _phase,
-        endpoint: _endpoint,
-      ),
-    );
-    _startPoll(generation);
-    unawaited(_poll(generation));
+    _emit();
+    _schedulePoll();
   }
 
   Future<void> stop() async {
-    _cancelTimers();
-    final generation = _session.cancel();
+    if (_disposed) return;
+    _requested = false;
+    _cancelWork();
     _backoff.reset();
-    _nextRetryDelay = null;
-    if (_phase != WifiLinkPhase.disconnected) {
-      _phase = WifiLinkPhase.disconnecting;
-      _emit(
-        WifiLinkUpdate(
-          generation: generation,
-          phase: _phase,
-          endpoint: _endpoint,
-        ),
-      );
-    }
+    _lastSuccessAt = null;
     _phase = WifiLinkPhase.disconnected;
-    _emit(
-      WifiLinkUpdate(
-        generation: generation,
-        phase: _phase,
-        endpoint: _endpoint,
-      ),
-    );
+    _emit();
+  }
+
+  void _cancelWork() {
+    _session.cancel();
+    _timer?.cancel();
+    _timer = null;
+    _closeClient();
   }
 
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
-    await stop();
-    _client.close(force: true);
+    _cancelWork();
     await _updates.close();
   }
 
-  void _startPoll(int generation) {
-    _pollTimer?.cancel();
-    _recoveryTimer?.cancel();
-    _recoveryTimer = null;
-    _pollTimer = Timer.periodic(WifiTransport.pollInterval, (_) {
+  void _closeClient() {
+    _client?.close(force: true);
+    _client = null;
+  }
+
+  void _schedulePoll() {
+    if (!_session.isActive || _inFlight || _timer != null) return;
+    final generation = _session.generation;
+    final delay = _notBefore - _now;
+    _timer = Timer(delay.isNegative ? Duration.zero : delay, () {
+      _timer = null;
       unawaited(_poll(generation));
     });
   }
-
-  void _cancelTimers() {
-    _pollTimer?.cancel();
-    _pollTimer = null;
-    _recoveryTimer?.cancel();
-    _recoveryTimer = null;
-  }
-
-  void _rescheduleCurrentBackoff(int generation) {
-    if (!_session.accepts(generation) || !_foreground || _disposed) {
-      return;
-    }
-    if (_recoveryTimer != null) {
-      return;
-    }
-    final delay = _backoff.current;
-    _nextRetryDelay = delay;
-    _recoveryTimer = Timer(delay, () {
-      _recoveryTimer = null;
-      unawaited(_poll(generation));
-    });
-  }
-
-  void _scheduleRecovery(int generation) {
-    if (!_session.accepts(generation) || !_foreground || _disposed) {
-      return;
-    }
-    if (_recoveryTimer != null) {
-      return;
-    }
-    _pollTimer?.cancel();
-    _pollTimer = null;
-    final delay = _backoff.nextFailure();
-    _nextRetryDelay = delay;
-    _phase = WifiLinkPhase.recovering;
-    _emit(
-      WifiLinkUpdate(
-        generation: generation,
-        phase: _phase,
-        endpoint: _endpoint,
-        nextRetryDelay: delay,
-        lastSuccessAt: _lastSuccessAt,
-        errorMessage: _lastError,
-      ),
-    );
-    _recoveryTimer = Timer(delay, () {
-      _recoveryTimer = null;
-      unawaited(_poll(generation));
-    });
-  }
-
-  String? _lastError;
 
   Future<void> _poll(int generation) async {
-    if (_disposed || !_foreground || _inFlight) {
-      return;
-    }
-    if (!_session.accepts(generation)) {
-      return;
-    }
+    if (!_session.accepts(generation) || _inFlight) return;
     _inFlight = true;
+    _notBefore = _now + WifiTransport.pollInterval;
     try {
-      await _request(generation);
+      final client = _client ??= _clientFactory()
+        ..connectionTimeout = WifiTransport.connectTimeout
+        ..maxConnectionsPerHost = 1
+        ..findProxy = ((_) => 'DIRECT')
+        ..autoUncompress = false;
+      final document = await _request(client).timeout(
+        WifiTransport.requestTimeout,
+        onTimeout: () {
+          if (identical(_client, client)) _closeClient();
+          throw TimeoutException('telemetry request deadline');
+        },
+      );
+      if (_session.accepts(generation)) _accept(document);
+    } on _ResponseRejected catch (error) {
+      _fail(
+        generation,
+        error.message,
+        status: error.status,
+        retryAfter: error.retryAfter,
+      );
+    } on FormatException catch (error) {
+      _fail(
+        generation,
+        error.message,
+        status: HttpStatus.ok,
+        decodeRejected: true,
+      );
+    } on TimeoutException {
+      _fail(generation, 'telemetry request timed out');
+    } catch (_) {
+      _fail(generation, 'telemetry network error');
     } finally {
       _inFlight = false;
+      _schedulePoll();
     }
   }
 
-  Future<void> _request(int generation) async {
-    HttpClientResponse? response;
-    try {
-      final request = await _client.getUrl(_endpoint);
-      request.followRedirects = false;
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      response = await request.close().timeout(WifiTransport.responseTimeout);
-    } on TimeoutException {
-      _fail(generation, 'telemetry request timed out');
-      return;
-    } on SocketException catch (error) {
-      _fail(generation, 'network: ${error.message}');
-      return;
-    } on HttpException catch (error) {
-      _fail(generation, 'http: ${error.message}');
-      return;
-    } catch (error) {
-      _fail(generation, error.toString());
-      return;
+  Future<JsonTelemetryDocument> _request(HttpClient client) async {
+    final request = await client.getUrl(endpoint);
+    if (!identical(_client, client)) {
+      request.abort();
+      throw const _ResponseRejected('telemetry request cancelled');
     }
-    if (!_session.accepts(generation)) {
-      await _drain(response);
-      return;
+    request.followRedirects = false;
+    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
+    request.headers.set(HttpHeaders.cacheControlHeader, 'no-cache, no-store');
+    final response = await request.close();
+    if (!identical(_client, client)) {
+      throw const _ResponseRejected('telemetry request cancelled');
     }
-    if (response.statusCode != HttpStatus.ok) {
-      _fail(
-        generation,
-        'HTTP ${response.statusCode}',
-        status: response.statusCode,
+    final status = response.statusCode;
+    if (status != HttpStatus.ok) {
+      final retry = status == HttpStatus.tooManyRequests
+          ? RecoveryBackoff.retryAfter(
+              response.headers[HttpHeaders.retryAfterHeader]?.firstOrNull,
+              DateTime.now(),
+            )
+          : null;
+      throw _ResponseRejected(
+        'HTTP $status',
+        status: status,
+        retryAfter: retry,
       );
-      await _drain(response);
-      return;
     }
-    final bytes = await _readBounded(response);
-    if (bytes == null) {
-      _fail(
-        generation,
-        'response exceeded ${WifiTransport.maxBodyBytes} bytes',
-      );
-      return;
+    final encoding = response.headers.value(HttpHeaders.contentEncodingHeader);
+    if (encoding != null && encoding.toLowerCase() != 'identity') {
+      throw const FormatException('unsupported telemetry content encoding');
     }
-    if (!_session.accepts(generation)) {
-      return;
+    if (response.contentLength > WifiTransport.maxBodyBytes) {
+      throw const FormatException('telemetry body exceeds byte limit');
+    }
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response) {
+      if (chunk.length > WifiTransport.maxBodyBytes - bytes.length) {
+        // Close before leaving the stream so a peer cannot keep draining.
+        if (identical(_client, client)) _closeClient();
+        throw const FormatException('telemetry body exceeds byte limit');
+      }
+      bytes.add(chunk);
     }
     final String body;
     try {
-      body = utf8.decode(bytes);
+      body = utf8.decode(bytes.takeBytes());
     } on FormatException {
-      _fail(generation, 'invalid UTF-8 body');
-      return;
+      throw const FormatException('invalid UTF-8 telemetry');
     }
-    final result = _decoder.decode(body);
-    switch (result) {
-      case JsonDecodeFailure(:final reason):
-        _fail(generation, reason, decodeRejected: true, status: HttpStatus.ok);
-      case JsonDecodeSuccess(:final document):
-        _succeed(generation, document);
-    }
+    return switch (_decoder.decode(body)) {
+      JsonDecodeSuccess(:final document) => document,
+      JsonDecodeFailure(:final reason) => throw FormatException(reason),
+    };
   }
 
-  void _succeed(int generation, JsonTelemetryDocument document) {
-    if (!_session.accepts(generation)) {
-      return;
-    }
+  void _accept(JsonTelemetryDocument document) {
     final decision = _ordering.accept(
       bootId: document.deviceInfo.bootIdentifier,
       sequence: document.sequence,
     );
+    if (decision == SequenceDecision.duplicate ||
+        decision == SequenceDecision.obsolete) {
+      _emit(status: HttpStatus.ok, decision: decision);
+      return;
+    }
     _backoff.reset();
-    _nextRetryDelay = null;
-    _lastError = null;
     _lastSuccessAt = DateTime.now();
     _phase = WifiLinkPhase.ready;
-    if (_pollTimer == null) {
-      _startPoll(generation);
-    }
     _emit(
-      WifiLinkUpdate(
-        generation: generation,
-        phase: _phase,
-        endpoint: _endpoint,
-        document: document,
-        httpStatus: HttpStatus.ok,
-        duplicateSequence: decision == SequenceDecision.duplicate,
-        obsoleteSequence: decision == SequenceDecision.obsolete,
-        bootChanged: decision == SequenceDecision.bootReset,
-        lastSuccessAt: _lastSuccessAt,
-      ),
+      status: HttpStatus.ok,
+      document: document,
+      decision: decision,
+      decodeRejected: document.hasInvalidSensor,
+      error: document.hasInvalidSensor
+          ? 'invalid telemetry sensor section'
+          : null,
     );
-  }
-
-  Future<Uint8List?> _readBounded(HttpClientResponse response) async {
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in response) {
-      builder.add(chunk);
-      if (builder.length > WifiTransport.maxBodyBytes) {
-        await response.drain<void>();
-        return null;
-      }
-    }
-    return builder.takeBytes();
-  }
-
-  Future<void> _drain(HttpClientResponse response) async {
-    try {
-      await response.drain<void>();
-    } catch (_) {}
   }
 
   void _fail(
     int generation,
     String message, {
-    bool decodeRejected = false,
     int? status,
+    bool decodeRejected = false,
+    Duration? retryAfter,
   }) {
-    if (!_session.accepts(generation)) {
-      return;
-    }
-    _lastError = message;
+    if (!_session.accepts(generation)) return;
+    _closeClient();
+    final backoff = _backoff.nextFailure();
+    final delay = retryAfter != null && retryAfter > backoff
+        ? retryAfter
+        : backoff;
+    _notBefore = _now + delay;
+    _phase = WifiLinkPhase.recovering;
     _emit(
-      WifiLinkUpdate(
-        generation: generation,
-        phase:
-            _phase == WifiLinkPhase.ready || _phase == WifiLinkPhase.recovering
-            ? WifiLinkPhase.recovering
-            : WifiLinkPhase.error,
-        endpoint: _endpoint,
-        httpStatus: status,
-        decodeRejected: decodeRejected,
-        lastSuccessAt: _lastSuccessAt,
-        errorMessage: message,
-      ),
+      status: status,
+      error: message,
+      decodeRejected: decodeRejected,
+      nextRetryDelay: delay,
     );
-    _scheduleRecovery(generation);
   }
 
-  void _emit(WifiLinkUpdate update) {
-    if (_disposed || _updates.isClosed) {
-      return;
-    }
-    _updates.add(update);
+  void _emit({
+    JsonTelemetryDocument? document,
+    int? status,
+    bool decodeRejected = false,
+    SequenceDecision? decision,
+    Duration? nextRetryDelay,
+    String? error,
+  }) {
+    _updates.add(
+      WifiLinkUpdate(
+        generation: _session.generation,
+        phase: _phase,
+        endpoint: endpoint,
+        document: document,
+        httpStatus: status,
+        decodeRejected: decodeRejected,
+        duplicateSequence: decision == SequenceDecision.duplicate,
+        obsoleteSequence: decision == SequenceDecision.obsolete,
+        bootChanged: decision == SequenceDecision.bootReset,
+        nextRetryDelay: nextRetryDelay,
+        lastSuccessAt: _lastSuccessAt,
+        errorMessage: error,
+      ),
+    );
   }
+}
+
+final class _ResponseRejected implements Exception {
+  const _ResponseRejected(this.message, {this.status, this.retryAfter});
+
+  final String message;
+  final int? status;
+  final Duration? retryAfter;
 }

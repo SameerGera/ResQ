@@ -108,6 +108,25 @@ void main() {
     );
   });
 
+  test('uint16 wrap accepts zero and retired boots stay obsolete', () {
+    final ordering = SessionOrdering();
+    ordering.accept(bootId: 'boot-a', sequence: 65535);
+    expect(
+      ordering.accept(bootId: 'boot-a', sequence: 0),
+      SequenceDecision.accepted,
+    );
+    expect(
+      ordering.accept(bootId: 'boot-a', sequence: 65535),
+      SequenceDecision.obsolete,
+    );
+    ordering.accept(bootId: 'boot-b', sequence: 1);
+    expect(
+      ordering.accept(bootId: 'boot-a', sequence: 2),
+      SequenceDecision.obsolete,
+    );
+    expect(ordering.boot, 'boot-b');
+  });
+
   test('recovery preserves detection deduplication', () {
     final engine = DetectionEngine();
     engine.evaluate(

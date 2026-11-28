@@ -6,13 +6,24 @@ enum SequenceDecision { accepted, duplicate, obsolete, bootReset }
 final class SessionOrdering {
   int? _last;
   String? _boot;
+  final Set<String> _retiredBoots = {};
+  static const _retiredBootLimit = 32;
 
   int? get lastAccepted => _last;
   String? get boot => _boot;
 
   SequenceDecision accept({required String bootId, required int sequence}) {
-    final seq = sequence % 65536;
+    final seq = sequence;
     if (_boot != bootId) {
+      if (_retiredBoots.contains(bootId)) {
+        return SequenceDecision.obsolete;
+      }
+      if (_boot case final oldBoot?) {
+        _retiredBoots.add(oldBoot);
+        if (_retiredBoots.length > _retiredBootLimit) {
+          _retiredBoots.remove(_retiredBoots.first);
+        }
+      }
       _boot = bootId;
       _last = seq;
       return SequenceDecision.bootReset;
@@ -25,11 +36,6 @@ final class SessionOrdering {
     }
     _last = seq;
     return SequenceDecision.accepted;
-  }
-
-  void reset() {
-    _last = null;
-    _boot = null;
   }
 }
 

@@ -21,6 +21,8 @@ historical).
 Joining the SSID is not proof of telemetry. Readiness requires one
 validated JSON document.
 
+The current app accepts the exact provisional endpoint above.
+
 ## JSON object (provisional)
 
 Integer enumerations reuse BLE wire values from
@@ -82,6 +84,21 @@ Radar `target`: 0 no target, 1 moving, 2 stationary, 3 both, 255 unknown.
 Optical `contact`: 0 none, 1 candidate, 2 confirmed, 255 unknown.
 
 Optical `status`: 0 no contact, 1 candidate, 2 acquiring, 3 valid, 4 poor, 5 error, 255 unknown.
+
+## Mobile validation pending firmware agreement
+
+- The app accepts uint16 document sequences and uses modular ordering.
+  Each reboot needs a unique boot ID. The app bounds displayable boot
+  IDs to 128 characters and rejects blank IDs and control characters.
+- The app treats malformed sensor sections as unavailable independently.
+  An accepted sibling section can still be evaluated. The schema
+  remains provisional, including the required radar field above.
+- The app applies existing wire bounds for distances, energy, counters,
+  measurement encoding and acquisition duration. Optical values are
+  exposed only with healthy, confirmed, valid optical telemetry.
+- A new document sequence proves ordering within the app's observed
+  boot stream. Firmware must confirm sensor sample age and contact
+  counter retention at release before physical acceptance.
 
 ## Open firmware questions
 

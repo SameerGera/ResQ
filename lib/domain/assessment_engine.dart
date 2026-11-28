@@ -9,6 +9,7 @@ final class AssessmentEngine {
   final int capacity;
   final List<AssessmentRecord> _records = [];
   String? _activeId;
+  bool _contactGap = false;
 
   List<AssessmentRecord> get records => List.unmodifiable(_records);
   AssessmentRecord? get latest => _records.isEmpty ? null : _records.last;
@@ -36,14 +37,13 @@ final class AssessmentEngine {
     DateTime? now,
   }) {
     final observed = now ?? DateTime.now();
-    if (!monitoringActive || connection != ConnectionPhase.ready) {
-      return _snapshot(AssessmentPhase.staleUnavailable, live: false);
-    }
-    if (!vitalsFresh || vitals == null) {
-      return _snapshot(AssessmentPhase.staleUnavailable, live: false);
-    }
-    if (!fromLiveNotification && _activeId == null && _records.isEmpty) {
-      return _snapshot(AssessmentPhase.noContact, live: false);
+    if (!monitoringActive ||
+        connection != ConnectionPhase.ready ||
+        !vitalsFresh ||
+        vitals == null ||
+        !fromLiveNotification) {
+      _contactGap = _activeId != null;
+      return _snapshot();
     }
 
     final packet = vitals;
@@ -54,9 +54,19 @@ final class AssessmentEngine {
         bootIdentifier != null &&
         bootIdentifier.isNotEmpty;
 
-    if (packet.contact == OpticalContactState.confirmed && canIdentify) {
+    AssessmentRecord? interrupted;
+    if (packet.status == MeasurementStatus.sensorError ||
+        packet.contact == OpticalContactState.unknown) {
+      _contactGap = _activeId != null;
+    } else if (packet.contact == OpticalContactState.confirmed && canIdentify) {
       final key = '$deviceId|$bootIdentifier|${packet.contactEpisode}';
       var record = _byId(key);
+      if (record?.completion == AssessmentCompletion.completed) {
+        return _snapshot();
+      }
+      if (_activeId != null && _activeId != key) {
+        interrupted = interrupt();
+      }
       if (record == null) {
         record = AssessmentRecord(
           id: key,
@@ -79,12 +89,16 @@ final class AssessmentEngine {
         }
       }
       _activeId = key;
-      record = _applyMeasurement(record, packet, phase, observed);
-      _replace(record);
+      _contactGap = false;
+      _replace(_applyMeasurement(record, packet, phase, observed));
     } else if (packet.contact == OpticalContactState.noContact &&
         _activeId != null) {
-      final current = active;
-      if (current != null) {
+      final current = active!;
+      if (!_contactGap &&
+          packet.status == MeasurementStatus.noContact &&
+          current.deviceId == deviceId &&
+          current.bootIdentifier == bootIdentifier &&
+          current.contactEpisode == packet.contactEpisode) {
         _replace(
           current.copyWith(
             observedAt: observed,
@@ -94,20 +108,28 @@ final class AssessmentEngine {
             completion: AssessmentCompletion.completed,
           ),
         );
+        _activeId = null;
+      } else {
+        interrupted = interrupt();
       }
-      _activeId = null;
+    } else if (packet.contact == OpticalContactState.candidate) {
+      _contactGap = _activeId != null;
     }
 
-    final live = phase == AssessmentPhase.validMeasurement;
+    final live =
+        phase == AssessmentPhase.validMeasurement &&
+        active?.contactEpisode == packet.contactEpisode;
     final hr = live && packet.heartRateValid ? packet.heartRateBpm : null;
     final spo2 = live && packet.spo2Valid ? packet.spo2Percent : null;
     final current = active ?? latest;
     return AssessmentProcessResult(
       phase:
-          phase == AssessmentPhase.noContact &&
-              current?.completion == AssessmentCompletion.completed
+          current?.completion == AssessmentCompletion.completed &&
+              packet.contact == OpticalContactState.noContact
           ? AssessmentPhase.contactEnded
-          : phase,
+          : (phase == AssessmentPhase.contactEnded
+                ? AssessmentPhase.noContact
+                : phase),
       active: active,
       latest: latest,
       records: records,
@@ -116,6 +138,7 @@ final class AssessmentEngine {
       historicalHeartRateBpm: current?.latestValidHeartRateBpm,
       historicalSpo2Percent: current?.latestValidSpo2Percent,
       historicalMeasuredAt: current?.lastValidMeasurementAt,
+      interrupted: interrupted,
     );
   }
 
@@ -179,8 +202,8 @@ final class AssessmentEngine {
           measurement: packet.status,
           phase: phase,
           completion: AssessmentCompletion.active,
-          latestValidHeartRateBpm: hr ?? next.latestValidHeartRateBpm,
-          latestValidSpo2Percent: spo2 ?? next.latestValidSpo2Percent,
+          latestValidHeartRateBpm: hr,
+          latestValidSpo2Percent: spo2,
           lastValidMeasurementAt: observed,
           unconfirmedDetectionEventId: next.unconfirmedDetectionEventId,
         );
@@ -201,15 +224,33 @@ final class AssessmentEngine {
   void _replace(AssessmentRecord record) {
     final index = _records.indexWhere((item) => item.id == record.id);
     if (index >= 0) {
-      _records[index] = record;
-    } else {
-      _records.add(record);
+      _records.removeAt(index);
     }
+    _records.add(record);
+  }
+
+  AssessmentRecord? interrupt() {
+    final current = active;
+    _activeId = null;
+    _contactGap = false;
+    if (current == null) return null;
+    final interrupted = current.copyWith(
+      phase: AssessmentPhase.staleUnavailable,
+      completion: AssessmentCompletion.interrupted,
+    );
+    _replace(interrupted);
+    return interrupted;
   }
 
   /// Restore records as history. Does not resume a live assessment.
   void hydrate(Iterable<AssessmentRecord> records) {
-    for (final record in records) {
+    for (final stored in records) {
+      final record = stored.completion == AssessmentCompletion.active
+          ? stored.copyWith(
+              phase: AssessmentPhase.staleUnavailable,
+              completion: AssessmentCompletion.interrupted,
+            )
+          : stored;
       final index = _records.indexWhere((item) => item.id == record.id);
       if (index >= 0) {
         _records[index] = record;
@@ -227,18 +268,13 @@ final class AssessmentEngine {
     }
   }
 
-  AssessmentProcessResult _snapshot(
-    AssessmentPhase phase, {
-    required bool live,
-  }) {
+  AssessmentProcessResult _snapshot() {
     final current = active ?? latest;
     return AssessmentProcessResult(
-      phase: phase,
+      phase: AssessmentPhase.staleUnavailable,
       active: active,
       latest: latest,
       records: records,
-      liveHeartRateBpm: live ? current?.latestValidHeartRateBpm : null,
-      liveSpo2Percent: live ? current?.latestValidSpo2Percent : null,
       historicalHeartRateBpm: current?.latestValidHeartRateBpm,
       historicalSpo2Percent: current?.latestValidSpo2Percent,
       historicalMeasuredAt: current?.lastValidMeasurementAt,

@@ -5,11 +5,14 @@ abstract final class WifiTransport {
   static const path = '/telemetry';
   static const pollInterval = Duration(milliseconds: 1000);
   static const connectTimeout = Duration(seconds: 3);
-  static const responseTimeout = Duration(seconds: 3);
+  static const requestTimeout = Duration(seconds: 3);
   static const maxBodyBytes = 16384;
+  static const maxSequence = 65535;
   static const protocolVersion = 1;
 
   static final Uri defaultUri = Uri(scheme: 'http', host: host, path: path);
+
+  static bool isApprovedEndpoint(Uri uri) => uri == defaultUri;
 
   static const kProtocolVersion = 'protocolVersion';
   static const kSequence = 'sequence';

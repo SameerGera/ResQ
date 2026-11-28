@@ -158,6 +158,7 @@ final class RescueState {
     int? historicalSpo2Percent,
     DateTime? historicalMeasuredAt,
     bool clearHistorical = false,
+    bool replaceHistorical = false,
     DateTime? lastTelemetrySuccessAt,
     bool clearLastTelemetrySuccess = false,
     Duration? nextRetryDelay,
@@ -218,13 +219,19 @@ final class RescueState {
           : (liveSpo2Percent ?? this.liveSpo2Percent),
       historicalHeartRateBpm: clearHistorical
           ? null
-          : (historicalHeartRateBpm ?? this.historicalHeartRateBpm),
+          : (replaceHistorical
+                ? historicalHeartRateBpm
+                : (historicalHeartRateBpm ?? this.historicalHeartRateBpm)),
       historicalSpo2Percent: clearHistorical
           ? null
-          : (historicalSpo2Percent ?? this.historicalSpo2Percent),
+          : (replaceHistorical
+                ? historicalSpo2Percent
+                : (historicalSpo2Percent ?? this.historicalSpo2Percent)),
       historicalMeasuredAt: clearHistorical
           ? null
-          : (historicalMeasuredAt ?? this.historicalMeasuredAt),
+          : (replaceHistorical
+                ? historicalMeasuredAt
+                : (historicalMeasuredAt ?? this.historicalMeasuredAt)),
       lastTelemetrySuccessAt: clearLastTelemetrySuccess
           ? null
           : (lastTelemetrySuccessAt ?? this.lastTelemetrySuccessAt),

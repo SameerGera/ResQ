@@ -33,6 +33,9 @@ class _WifiDiagnosticAppState extends State<WifiDiagnosticApp>
       text: WifiTransport.defaultUri.toString(),
     );
     _repository.start();
+    _repository.setForeground(
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+    );
   }
 
   @override
@@ -41,11 +44,7 @@ class _WifiDiagnosticAppState extends State<WifiDiagnosticApp>
       _repository.setForeground(true);
       return;
     }
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.detached) {
-      _repository.setForeground(false);
-    }
+    _repository.setForeground(false);
   }
 
   @override
@@ -92,7 +91,9 @@ class _DiagnosticBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final connecting = data.connection == ConnectionPhase.connecting;
+    final canConnect =
+        data.connection == ConnectionPhase.disconnected ||
+        data.connection == ConnectionPhase.error;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -125,16 +126,11 @@ class _DiagnosticBody extends StatelessWidget {
           runSpacing: 8,
           children: [
             ElevatedButton(
-              onPressed:
-                  connecting || data.connection == ConnectionPhase.recovering
+              onPressed: !canConnect
                   ? null
                   : () {
                       final uri = Uri.tryParse(endpointController.text.trim());
-                      if (uri == null || !uri.hasScheme) {
-                        return;
-                      }
-                      repository.setEndpoint(uri);
-                      repository.connect(uri);
+                      unawaited(repository.connect(uri ?? Uri()));
                     },
               child: const Text('Connect'),
             ),

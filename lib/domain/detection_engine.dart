@@ -8,7 +8,8 @@ final class DetectionEngine {
 
   final int capacity;
   final List<DetectionEvent> _events = [];
-  final Set<String> _alertedKeys = {};
+  final _lastEpisodeByBoot = <(String, String), int>{};
+  static const _rememberedBoots = 33;
   String? _unacknowledgedId;
 
   List<DetectionEvent> get events => List.unmodifiable(_events);
@@ -17,7 +18,7 @@ final class DetectionEngine {
     if (_unacknowledgedId != null) {
       return AlarmStatus.unacknowledged;
     }
-    if (_alertedKeys.isNotEmpty) {
+    if (_lastEpisodeByBoot.isNotEmpty) {
       return AlarmStatus.acknowledged;
     }
     return AlarmStatus.idle;
@@ -49,8 +50,8 @@ final class DetectionEngine {
       );
     }
     final packet = radar!;
-    final key = _key(deviceId!, bootIdentifier!, packet.detectionEpisode);
-    if (_alertedKeys.contains(key)) {
+    final boot = (deviceId!, bootIdentifier!);
+    if (!_recordEpisode(boot, packet.detectionEpisode)) {
       return DetectionProcessResult(
         events: events,
         latestEvent: latestEvent,
@@ -58,9 +59,9 @@ final class DetectionEngine {
       );
     }
     final event = DetectionEvent(
-      id: key,
-      deviceId: deviceId,
-      bootIdentifier: bootIdentifier,
+      id: '${boot.$1}|${boot.$2}|${packet.detectionEpisode}',
+      deviceId: boot.$1,
+      bootIdentifier: boot.$2,
       episode: packet.detectionEpisode,
       observedAt: now ?? DateTime.now(),
       target: packet.target,
@@ -69,7 +70,6 @@ final class DetectionEngine {
       movingEnergy: packet.movingEnergy,
       stationaryEnergy: packet.stationaryEnergy,
     );
-    _alertedKeys.add(key);
     _events.add(event);
     while (_events.length > capacity) {
       _events.removeAt(0);
@@ -90,7 +90,8 @@ final class DetectionEngine {
   /// Restore persisted episodes without raising an unacknowledged alarm.
   void hydrate(Iterable<DetectionEvent> events) {
     for (final event in events) {
-      if (_alertedKeys.add(event.id)) {
+      _recordEpisode((event.deviceId, event.bootIdentifier), event.episode);
+      if (!_events.any((existing) => existing.id == event.id)) {
         _events.add(event);
       }
     }
@@ -145,7 +146,17 @@ final class DetectionEngine {
     }
   }
 
-  String _key(String deviceId, String bootId, int episode) {
-    return '$deviceId|$bootId|$episode';
+  bool _recordEpisode((String, String) boot, int episode) {
+    final previous = _lastEpisodeByBoot[boot];
+    if (previous != null) {
+      final delta = (episode - previous) % 0x100000000;
+      if (delta == 0 || delta >= 0x80000000) return false;
+      _lastEpisodeByBoot.remove(boot);
+    }
+    _lastEpisodeByBoot[boot] = episode;
+    if (_lastEpisodeByBoot.length > _rememberedBoots) {
+      _lastEpisodeByBoot.remove(_lastEpisodeByBoot.keys.first);
+    }
+    return true;
   }
 }

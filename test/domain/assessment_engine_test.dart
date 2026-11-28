@@ -179,5 +179,61 @@ void main() {
     final next = eval(engine, packet: vitals(episode: 2, sequence: 2));
     expect(next.records.length, 2);
     expect(next.active?.contactEpisode, 2);
+    expect(next.interrupted?.completion, AssessmentCompletion.interrupted);
+  });
+
+  test('no-contact after a gap does not complete an earlier episode', () {
+    final engine = AssessmentEngine();
+    eval(engine, packet: vitals());
+    eval(engine, fresh: false);
+    final result = eval(
+      engine,
+      packet: vitals(
+        contact: OpticalContactState.noContact,
+        status: MeasurementStatus.noContact,
+      ),
+    );
+    expect(result.active, isNull);
+    expect(result.latest?.completion, AssessmentCompletion.interrupted);
+    expect(result.historicalHeartRateBpm, 72.5);
+  });
+
+  test(
+    'cached values and a completed episode cannot restart a live assessment',
+    () {
+      final engine = AssessmentEngine();
+      final first = eval(engine, packet: vitals());
+      expect(
+        eval(engine, packet: vitals(), live: false).liveHeartRateBpm,
+        isNull,
+      );
+      eval(engine, packet: vitals());
+      eval(
+        engine,
+        packet: vitals(
+          contact: OpticalContactState.noContact,
+          status: MeasurementStatus.noContact,
+        ),
+      );
+      final repeated = eval(engine, packet: vitals());
+      expect(repeated.active, isNull);
+      expect(repeated.latest?.id, first.active?.id);
+      expect(repeated.latest?.completion, AssessmentCompletion.completed);
+      expect(repeated.liveHeartRateBpm, isNull);
+    },
+  );
+
+  test('partial historical measurements describe one sample', () {
+    final engine = AssessmentEngine();
+    eval(engine, packet: vitals());
+    final at = DateTime.utc(2026, 11, 28);
+    final partial = eval(
+      engine,
+      packet: vitals(spo2: null, spo2Valid: false),
+      now: at,
+    );
+    expect(partial.historicalHeartRateBpm, 72.5);
+    expect(partial.historicalSpo2Percent, isNull);
+    expect(partial.historicalMeasuredAt, at);
   });
 }

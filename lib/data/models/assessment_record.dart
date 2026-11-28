@@ -13,7 +13,7 @@ enum AssessmentPhase {
   contactEnded,
 }
 
-enum AssessmentCompletion { none, active, completed }
+enum AssessmentCompletion { none, active, completed, interrupted }
 
 @immutable
 final class AssessmentRecord {
@@ -94,6 +94,7 @@ final class AssessmentProcessResult {
     this.historicalHeartRateBpm,
     this.historicalSpo2Percent,
     this.historicalMeasuredAt,
+    this.interrupted,
   });
 
   final AssessmentPhase phase;
@@ -105,4 +106,5 @@ final class AssessmentProcessResult {
   final double? historicalHeartRateBpm;
   final int? historicalSpo2Percent;
   final DateTime? historicalMeasuredAt;
+  final AssessmentRecord? interrupted;
 }

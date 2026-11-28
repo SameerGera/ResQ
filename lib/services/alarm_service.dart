@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
 
@@ -10,84 +12,88 @@ final class AlarmOutput {
 
 /// Single application-level alarm owner. Do not construct from widgets.
 final class AlarmService {
-  AlarmService({AudioPlayer? player}) : _player = player ?? AudioPlayer();
+  AlarmService({AudioPlayer? player}) : _player = player;
 
   static const assetPath = 'audio/detection_alarm.wav';
 
-  final AudioPlayer _player;
+  AudioPlayer? _player;
+  Future<String?> _audio = Future.value();
+  Future<String?> _vibration = Future.value();
   int _token = 0;
   bool _disposed = false;
   bool _outputsAllowed = false;
 
   void setOutputsAllowed(bool allowed) {
+    if (_disposed || _outputsAllowed == allowed) return;
     _outputsAllowed = allowed;
-    if (!allowed) {
-      unawaitedStop();
-    }
-  }
-
-  void unawaitedStop() {
-    _token++;
-    _player.stop();
-    Vibration.cancel();
+    if (!allowed) unawaited(stop());
   }
 
   Future<void> stop() async {
     _token++;
-    try {
-      await _player.stop();
-    } catch (_) {}
-    try {
-      await Vibration.cancel();
-    } catch (_) {}
+    await _stopOutputs();
+  }
+
+  Future<void> _stopOutputs() async {
+    _audio = _audio.then((_) async {
+      final player = _player;
+      if (player == null) return null;
+      return _attempt(player.stop, 'audio stop failed');
+    });
+    _vibration = _vibration.then(
+      (_) => _attempt(Vibration.cancel, 'vibration cancel failed'),
+    );
+    await Future.wait([_audio, _vibration]);
   }
 
   Future<AlarmOutput> playDetectionAlert() async {
+    if (!_outputsAllowed || _disposed) return const AlarmOutput();
     final token = ++_token;
-    String? audioError;
-    String? vibrationError;
-    try {
-      await _player.stop();
-    } catch (_) {}
-    try {
-      await Vibration.cancel();
-    } catch (_) {}
+    final audio = _audio = _audio.then(
+      (_) => _attempt(() async {
+        if (!_allowed(token)) return;
+        final player = _player ??= AudioPlayer();
+        await player.stop();
+        if (!_allowed(token)) return;
+        await player.setSource(AssetSource(assetPath));
+        if (_allowed(token)) await player.resume();
+      }, 'audio playback failed'),
+    );
+    final vibration = _vibration = _vibration.then(
+      (_) => _attempt(() async {
+        if (!_allowed(token)) return;
+        await Vibration.cancel();
+        if (!_allowed(token)) return;
+        final supported = await Vibration.hasVibrator();
+        if (supported && _allowed(token))
+          await Vibration.vibrate(duration: 400);
+      }, 'vibration failed'),
+    );
 
-    if (!_outputsAllowed || _disposed || token != _token) {
-      return const AlarmOutput();
-    }
-    try {
-      await _player.play(AssetSource(assetPath));
-    } catch (error) {
-      audioError = error.toString();
-    }
-    if (!_outputsAllowed || _disposed || token != _token) {
-      try {
-        await _player.stop();
-      } catch (_) {}
-      return AlarmOutput(audioError: audioError);
-    }
-    try {
-      final hasVibrator = await Vibration.hasVibrator();
-      if (hasVibrator == true) {
-        await Vibration.vibrate(duration: 400);
-      }
-    } catch (error) {
-      vibrationError = error.toString();
-    }
-    return AlarmOutput(audioError: audioError, vibrationError: vibrationError);
+    final errors = await Future.wait([audio, vibration]);
+    return AlarmOutput(audioError: errors[0], vibrationError: errors[1]);
   }
 
+  bool _allowed(int token) => _outputsAllowed && !_disposed && token == _token;
+
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
     _outputsAllowed = false;
-    _token++;
+    await stop();
+    final player = _player;
+    if (player != null) await _attempt(player.dispose, 'audio disposal failed');
+  }
+
+  static Future<String?> _attempt(
+    Future<void> Function() operation,
+    String failure,
+  ) async {
     try {
-      await _player.stop();
-      await _player.dispose();
-    } catch (_) {}
-    try {
-      await Vibration.cancel();
-    } catch (_) {}
+      await operation();
+      return null;
+    } catch (_) {
+      return failure;
+    }
   }
 }

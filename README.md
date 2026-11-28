@@ -24,13 +24,14 @@ Active pipeline: sensors → ESP32 aggregation → SoftAP HTTP JSON →
 JSON decoder → repository / detection / alarm. BLE GATT is historical.
 
 **Implemented:** CP-00 historical BLE decoder. CP-03 detection/alarm.
-CP-03M SoftAP JSON transport (provisional firmware contract). Human
-analyze/test/build and physical ESP32 verification are pending.
+CP-03M SoftAP JSON transport, CP-04 optical assessment, CP-05 network
+recovery, and CP-06 local SQLite history. Firmware agreement and human
+analysis, tests, APK build, and ESP32 verification are pending.
 
-**Not implemented:** assessment lifecycle, SQLite, Riverpod production
-frontend integration, and confirmed firmware JSON.
+Production frontend integration is deferred.
 
-Details: `docs/ARCHITECTURE.md`, `protocol/wifi_json_specification.md`.
+Details: `docs/ARCHITECTURE.md`, `protocol/wifi_json_specification.md`,
+`docs/SECURITY.md`.
 
 ## Prerequisites
 
@@ -44,6 +45,7 @@ Details: `docs/ARCHITECTURE.md`, `protocol/wifi_json_specification.md`.
 flutter pub get
 flutter test test/protocol/json_telemetry_decoder_test.dart
 flutter test test/domain/detection_engine_test.dart
+flutter build apk --debug -t lib/main_wifi_diagnostic.dart
 flutter run -t lib/main_wifi_diagnostic.dart
 ```
 
