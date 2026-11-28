@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/protocol/wifi_transport.dart';
 import '../../services/wifi_telemetry_service.dart';
+import 'assessment_record.dart';
 import 'detection_event.dart';
 import 'sensor_packets.dart';
 
@@ -41,6 +42,15 @@ final class RescueState {
     this.audioError,
     this.vibrationError,
     this.errorMessage,
+    this.assessmentPhase = AssessmentPhase.noContact,
+    this.activeAssessment,
+    this.latestAssessment,
+    this.recentAssessments = const [],
+    this.liveHeartRateBpm,
+    this.liveSpo2Percent,
+    this.historicalHeartRateBpm,
+    this.historicalSpo2Percent,
+    this.historicalMeasuredAt,
   });
 
   final ConnectionPhase connection;
@@ -66,6 +76,15 @@ final class RescueState {
   final String? audioError;
   final String? vibrationError;
   final String? errorMessage;
+  final AssessmentPhase assessmentPhase;
+  final AssessmentRecord? activeAssessment;
+  final AssessmentRecord? latestAssessment;
+  final List<AssessmentRecord> recentAssessments;
+  final double? liveHeartRateBpm;
+  final int? liveSpo2Percent;
+  final double? historicalHeartRateBpm;
+  final int? historicalSpo2Percent;
+  final DateTime? historicalMeasuredAt;
 
   bool get isReady => connection == ConnectionPhase.ready;
 
@@ -112,6 +131,20 @@ final class RescueState {
     bool clearVibrationError = false,
     String? errorMessage,
     bool clearError = false,
+    AssessmentPhase? assessmentPhase,
+    AssessmentRecord? activeAssessment,
+    bool clearActiveAssessment = false,
+    AssessmentRecord? latestAssessment,
+    bool clearLatestAssessment = false,
+    List<AssessmentRecord>? recentAssessments,
+    double? liveHeartRateBpm,
+    bool clearLiveHeartRate = false,
+    int? liveSpo2Percent,
+    bool clearLiveSpo2 = false,
+    double? historicalHeartRateBpm,
+    int? historicalSpo2Percent,
+    DateTime? historicalMeasuredAt,
+    bool clearHistorical = false,
   }) {
     return RescueState(
       connection: connection ?? this.connection,
@@ -147,6 +180,29 @@ final class RescueState {
           ? null
           : (vibrationError ?? this.vibrationError),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      assessmentPhase: assessmentPhase ?? this.assessmentPhase,
+      activeAssessment: clearActiveAssessment
+          ? null
+          : (activeAssessment ?? this.activeAssessment),
+      latestAssessment: clearLatestAssessment
+          ? null
+          : (latestAssessment ?? this.latestAssessment),
+      recentAssessments: recentAssessments ?? this.recentAssessments,
+      liveHeartRateBpm: clearLiveHeartRate
+          ? null
+          : (liveHeartRateBpm ?? this.liveHeartRateBpm),
+      liveSpo2Percent: clearLiveSpo2
+          ? null
+          : (liveSpo2Percent ?? this.liveSpo2Percent),
+      historicalHeartRateBpm: clearHistorical
+          ? null
+          : (historicalHeartRateBpm ?? this.historicalHeartRateBpm),
+      historicalSpo2Percent: clearHistorical
+          ? null
+          : (historicalSpo2Percent ?? this.historicalSpo2Percent),
+      historicalMeasuredAt: clearHistorical
+          ? null
+          : (historicalMeasuredAt ?? this.historicalMeasuredAt),
     );
   }
 }

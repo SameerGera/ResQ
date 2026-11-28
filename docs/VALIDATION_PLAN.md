@@ -70,7 +70,7 @@ safely arranged stable materials. Never place someone under rubble.
 
 - **Procedure:** Place sensor on accessible tissue.
 - **Expected:** Contact state becomes confirmed; assessment starts.
-- **Evidence:** VITAL_DATA decode log.
+- **Evidence:** Wi-Fi JSON optical contact + CP-04 assessment phase. Not executed.
 - **Environment:** OnePlus 13R + ESP32 + MAX30100.
 - **Current status:** PENDING
 

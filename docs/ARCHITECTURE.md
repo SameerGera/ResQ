@@ -14,7 +14,7 @@ Physical sensors
   -> Sensor repository                   [CP-03 detection state; Wi-Fi transport]
   -> Detection engine                    [implemented CP-03]
   -> Alarm and foreground wake lock      [implemented CP-03]
-  -> Assessment engine                   [planned]
+  -> Assessment engine                   [implemented CP-04]
   -> Persistence                         [planned]
   -> Riverpod reactive state             [planned]
   -> Frontend (separate codebase)
@@ -87,7 +87,8 @@ active application.
 | Live BLE GATT connection and telemetry | Historical CP-02; superseded CP-03M |
 | Radar detection, alarm, vibration, wake lock | Implemented (CP-03); reused by CP-03M |
 | SoftAP HTTP JSON telemetry | Implemented (CP-03M); provisional firmware contract; PENDING verify |
-| Assessment, reliability | Planned (CP-04–CP-05) |
+| Automatic optical assessment | Implemented (CP-04); human verify PENDING |
+| Reliability | Planned (CP-05) |
 | SQLite persistence | Planned (CP-06) |
 | Frontend integration | Planned (CP-07) |
 | Physical validation | Planned (CP-08) |

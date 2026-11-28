@@ -75,7 +75,7 @@ Physical verification is tracked independently of automated checks.
 - **Prerequisite:** CP-03 alarm path.
 - **Acceptance:** Actual contact initiates assessment and valid optical
   readings appear when available.
-- **Implementation status:** PENDING
+- **Implementation status:** IMPLEMENTED (automatic assessment engine, records, diagnostic). Not verified.
 - **Automated verification status:** PENDING
 - **Physical verification status:** PENDING
 

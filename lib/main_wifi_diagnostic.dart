@@ -153,6 +153,8 @@ class _DiagnosticBody extends StatelessWidget {
         const Divider(),
         _vitals(data),
         const Divider(),
+        _assessment(data),
+        const Divider(),
         _health(data),
       ],
     );
@@ -229,20 +231,55 @@ class _DiagnosticBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Vitals'),
+        const Text('Optical (firmware)'),
         Text(
           'Availability: ${_availability(state.vitalsFresh, packet != null)}',
         ),
         Text('Contact: ${packet?.contact.name ?? 'unavailable'}'),
         Text('Measurement: ${packet?.status.name ?? 'unavailable'}'),
-        Text(
-          'Heart rate BPM: ${packet?.heartRateBpm?.toStringAsFixed(1) ?? 'unavailable'}',
-        ),
-        Text('SpO2 %: ${_n(packet?.spo2Percent)}'),
         Text('Contact episode: ${_n(packet?.contactEpisode)}'),
         Text(
           'Acquisition duration s: ${_n(packet?.acquisitionDurationSeconds)}',
         ),
+      ],
+    );
+  }
+
+  Widget _assessment(RescueState state) {
+    final active = state.activeAssessment;
+    final latest = state.latestAssessment;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Assessment'),
+        Text('Phase: ${state.assessmentPhase.name}'),
+        Text(
+          'Active episode: ${_n(active?.contactEpisode)} '
+          '${active?.completion.name ?? 'none'}',
+        ),
+        Text(
+          'Live HR BPM: ${state.liveHeartRateBpm?.toStringAsFixed(1) ?? 'unavailable'}',
+        ),
+        Text('Live SpO2 %: ${_n(state.liveSpo2Percent)}'),
+        Text(
+          'Historical HR BPM (not live): '
+          '${state.historicalHeartRateBpm?.toStringAsFixed(1) ?? 'none'}',
+        ),
+        Text(
+          'Historical SpO2 % (not live): ${_n(state.historicalSpo2Percent)}',
+        ),
+        Text(
+          'Historical measured at: '
+          '${state.historicalMeasuredAt?.toIso8601String() ?? 'none'}',
+        ),
+        Text(
+          'Latest assessment: ${latest?.observedAt.toIso8601String() ?? 'none'}',
+        ),
+        Text(
+          'Unconfirmed detection ref: '
+          '${latest?.unconfirmedDetectionEventId ?? 'none'}',
+        ),
+        Text('Assessment records: ${state.recentAssessments.length}'),
       ],
     );
   }

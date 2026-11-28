@@ -4,8 +4,9 @@ Planned API for the separately developed frontend. CP-03M active
 transport is SoftAP HTTP JSON. The operator joins SSID `ResQsense-01`
 in Android Wi-Fi settings. `RescueRepository.connect` starts 1 Hz GET
 polling. Monitoring starts from READY + foreground.
-`acknowledgeAlarm` and in-memory `getHistory` remain. Assessment is
-not implemented. Diagnostic: `lib/main_wifi_diagnostic.dart`.
+`acknowledgeAlarm` and in-memory `getHistory` remain. CP-04 adds
+automatic optical assessment from firmware contact/measurement
+status. Diagnostic: `lib/main_wifi_diagnostic.dart`.
 
 Missing measurements remain null. No fabricated BPM, SpO2, distance,
 or confidence.
@@ -39,6 +40,8 @@ BLE `scanDevices` is retired.
 - Radar reading
 - Radar health
 - Optical contact state
+- Assessment phase and active/completed episode
+- Live vs historical heart rate and SpO2
 - Vital reading
 - Measurement status
 - Alarm / acknowledgement state
@@ -64,10 +67,13 @@ Radar (may coexist with optical states):
 Optical / vitals:
 
 - No optical contact
+- Contact candidate
 - Acquiring
-- Valid optical measurement
+- Valid optical measurement (live)
 - Poor signal
 - Sensor error
+- Stale / unavailable
+- Contact ended (historical measurements retained, not live)
 
 There is no manually initiated assessment mode.
 

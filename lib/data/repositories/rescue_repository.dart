@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import '../../core/protocol/wifi_transport.dart';
+import '../../domain/assessment_engine.dart';
 import '../../domain/detection_engine.dart';
 import '../../services/alarm_service.dart';
 import '../../services/monitoring_service.dart';
 import '../../services/wifi_telemetry_service.dart';
+import '../models/assessment_record.dart';
 import '../models/detection_event.dart';
 import '../models/rescue_state.dart';
 
@@ -13,10 +15,12 @@ final class RescueRepository {
   RescueRepository({
     WifiTelemetryService? telemetry,
     DetectionEngine? detectionEngine,
+    AssessmentEngine? assessmentEngine,
     AlarmService? alarmService,
     MonitoringService? monitoringService,
   }) : _telemetry = telemetry ?? WifiTelemetryService() {
     _detection = detectionEngine ?? DetectionEngine();
+    _assessment = assessmentEngine ?? AssessmentEngine();
     _alarm = alarmService ?? AlarmService();
     _monitoring = monitoringService ?? MonitoringService();
   }
@@ -28,6 +32,7 @@ final class RescueRepository {
 
   final WifiTelemetryService _telemetry;
   late final DetectionEngine _detection;
+  late final AssessmentEngine _assessment;
   late final AlarmService _alarm;
   late final MonitoringService _monitoring;
 
@@ -149,6 +154,7 @@ final class RescueRepository {
         ),
       );
       unawaited(_reconcileMonitoring());
+      _evaluateAssessment(_state, fromLiveNotification: false);
       return;
     }
 
@@ -187,6 +193,10 @@ final class RescueRepository {
     unawaited(_reconcileMonitoring());
     _evaluateDetection(
       next,
+      fromLiveNotification: document != null && !update.duplicateSequence,
+    );
+    _evaluateAssessment(
+      _state,
       fromLiveNotification: document != null && !update.duplicateSequence,
     );
   }
@@ -228,6 +238,38 @@ final class RescueRepository {
     }
   }
 
+  void _evaluateAssessment(
+    RescueState state, {
+    required bool fromLiveNotification,
+  }) {
+    final result = _assessment.evaluate(
+      monitoringActive: state.monitoringActive,
+      connection: state.connection,
+      deviceId: WifiTransport.ssid,
+      bootIdentifier: state.deviceInfo?.bootIdentifier,
+      vitalsFresh: state.vitalsFresh,
+      vitals: state.vitals,
+      fromLiveNotification: fromLiveNotification,
+      unconfirmedDetectionEventId: state.latestDetection?.id,
+    );
+    _emit(
+      _state.copyWith(
+        assessmentPhase: result.phase,
+        activeAssessment: result.active,
+        clearActiveAssessment: result.active == null,
+        latestAssessment: result.latest,
+        recentAssessments: result.records,
+        liveHeartRateBpm: result.liveHeartRateBpm,
+        clearLiveHeartRate: result.liveHeartRateBpm == null,
+        liveSpo2Percent: result.liveSpo2Percent,
+        clearLiveSpo2: result.liveSpo2Percent == null,
+        historicalHeartRateBpm: result.historicalHeartRateBpm,
+        historicalSpo2Percent: result.historicalSpo2Percent,
+        historicalMeasuredAt: result.historicalMeasuredAt,
+      ),
+    );
+  }
+
   Future<void> _playAlarm() async {
     final output = await _alarm.playDetectionAlert();
     if (_disposed) {
@@ -266,6 +308,10 @@ final class RescueRepository {
       monitoringActive: false,
       clearError: clearError,
       clearHttpStatus: true,
+      clearLiveHeartRate: true,
+      clearLiveSpo2: true,
+      assessmentPhase: AssessmentPhase.staleUnavailable,
+      clearActiveAssessment: true,
     );
   }
 
@@ -282,6 +328,8 @@ final class RescueRepository {
       clearLastVitals: true,
       clearLastStatus: true,
       monitoringActive: false,
+      clearLiveHeartRate: true,
+      clearLiveSpo2: true,
     );
   }
 
@@ -291,7 +339,12 @@ final class RescueRepository {
       if (_disposed) {
         return;
       }
-      _emit(_refreshFreshness(_state));
+      final previousVitalsFresh = _state.vitalsFresh;
+      final next = _refreshFreshness(_state);
+      _emit(next);
+      if (previousVitalsFresh && !next.vitalsFresh) {
+        _evaluateAssessment(next, fromLiveNotification: false);
+      }
     });
   }
 

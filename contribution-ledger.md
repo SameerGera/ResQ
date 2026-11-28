@@ -185,3 +185,21 @@ does not imply real hardware validation.
 - **Blockers:** Firmware contract unconfirmed. Compilation unverified.
 - **Deferred work:** Human pub get/analyze/tests/debug APK; hardware-team JSON agreement; CP-04 not started. Git commit/push not authorized this checkpoint.
 - **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).
+
+## CP-04 — 2026-11-28
+
+- **Checkpoint identifier:** CP-04
+- **Date:** 2026-11-28
+- **Requested implementation:** Automatic optical assessment from existing JSON vitals; live vs historical measurements; independent radar; diagnostic; tests. No new deps, no analyze/test/build, no Git write, no CP-05.
+- **Actual implementation:** AssessmentEngine maps firmware contact/measurement into application phases. Confirmed contact + boot + contactEpisode starts/resumes one in-memory record (cap 100). Live BPM/SpO2 only when confirmed + VALID + firmware validity flags + fresh. Poor signal/stale/contact-end clear live values and keep historical timestamps. Optional unconfirmed detection-event id; no same-person claim. Repository/diagnostic extended. Wi-Fi transport unchanged.
+- **Exact files created:** `lib/data/models/assessment_record.dart`, `lib/domain/assessment_engine.dart`, `test/domain/assessment_engine_test.dart`
+- **Exact files modified:** `lib/data/models/rescue_state.dart`, `lib/data/repositories/rescue_repository.dart`, `lib/main_wifi_diagnostic.dart`, `docs/ARCHITECTURE.md`, `docs/FRONTEND_CONTRACT.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/VALIDATION_PLAN.md`, `context.md`, `contribution-ledger.md`
+- **Existing systems reused:** RescueRepository, RescueState, VitalPacket, DetectionEngine/alarms/wake-lock, WifiTelemetryService, 3 s vitals freshness, contactEpisode from provisional JSON.
+- **Dependency changes:** none
+- **Verification commands:** Agent: `dart format` on changed Dart. Did not run analyze/test/build.
+- **Actual verification outcomes:** Not run. PENDING. CP-03M compilation/physical remain PENDING.
+- **Physical verification status:** PENDING
+- **Known limitations:** Firmware JSON still provisional. Assessment identity requires bootId + contactEpisode; optical object omitted cannot start an episode. Radar–optical association is an unconfirmed id only. Missing pulse is not death.
+- **Blockers:** Firmware contract unconfirmed. Compilation unverified.
+- **Deferred work:** Human analyze/tests/APK/physical. CP-05 not started. Git not authorized.
+- **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).

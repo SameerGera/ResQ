@@ -2,33 +2,32 @@
 
 ## Current checkpoint
 
-- Checkpoint identifier: CP-03M
-- Authorized objective: SoftAP Wi-Fi JSON transport replacing active BLE
+- Checkpoint identifier: CP-04
+- Authorized objective: Automatic optical assessment lifecycle
 - Current execution status: IMPLEMENTATION COMPLETE — verification PENDING (PARTIAL)
 
-## Corrective / migration delta
+## Delta
 
-- Active transport: dart:io GET `http://192.168.4.1/telemetry` every 1000 ms
-- Contract: `protocol/wifi_json_specification.md` **PROVISIONAL**
-- BLE GATT spec marked superseded; decoder tests retained as history
-- BLE plugin sources removed from active tree; Git history keeps them
-- compileSdk back to `flutter.compileSdkVersion` (BLE compileSdk 37 not required)
+- AssessmentEngine: firmware contact/measurement → application phase
+- Episode key: SSID | bootId | contactEpisode (cap 100)
+- Live HR/SpO2 only when confirmed + VALID + flags + fresh
+- Historical measurements retained after contact end / stale / poor signal
+- Unconfirmed optional detection-event id; radar remains independent
 - Diagnostic: `lib/main_wifi_diagnostic.dart`
-- CP-03 detection/alarm/wake-lock reused
-- audioplayers 6.8.1, vibration 3.2.1, wakelock_plus 1.5.2; asset present
-- Domain-scoped cleartext for 192.168.4.1 only
+
+## Prerequisite status (preserved)
+
+- CP-03M Wi-Fi JSON IMPLEMENTED; analyze/test/build/physical PENDING
 
 ## Verification
 
-- Agent did not run analyze/test/build/run
-- All CP-03M checks PENDING
-- Historical CP-02/CP-03 evidence unchanged (not fully verified)
+- Agent did not run analyze/test/build
+- CP-04 checks PENDING
 
-## Git state
+## Git
 
-- Start HEAD: `53417bb`. Origin `https://github.com/SameerGera/ResQ.git` `main`
-- CP-03M uncommitted. Do not commit unless authorized
+- Do not commit unless authorized. Do not start CP-05.
 
-## Resume instructions
+## Resume
 
-- Hand verification to the human. Do not start CP-04. Do not commit.
+- Hand verification to the human.
