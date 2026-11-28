@@ -2,6 +2,8 @@ import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/models/rescue_device.dart';
+import 'data/models/rescue_state.dart';
+import 'data/repositories/rescue_repository.dart';
 import 'services/ble_discovery_service.dart';
 
 void main() {
@@ -18,35 +20,34 @@ class BleDiagnosticApp extends StatefulWidget {
 
 class _BleDiagnosticAppState extends State<BleDiagnosticApp>
     with WidgetsBindingObserver {
-  late final BleDiscoveryService _discovery;
+  late final RescueRepository _repository;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _discovery = BleDiscoveryService();
-    _discovery.start();
-    _discovery.refreshReadiness();
+    _repository = RescueRepository();
+    _repository.start();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _discovery.setForeground(true);
-      _discovery.refreshReadiness();
+      _repository.setForeground(true);
+      _repository.refreshReadiness();
       return;
     }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
-      _discovery.setForeground(false);
+      _repository.setForeground(false);
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _discovery.dispose();
+    _repository.dispose();
     super.dispose();
   }
 
@@ -54,32 +55,39 @@ class _BleDiagnosticAppState extends State<BleDiagnosticApp>
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'ResQsense BLE diagnostic',
-      home: BleDiagnosticPage(discovery: _discovery),
+      home: BleDiagnosticPage(repository: _repository),
     );
   }
 }
 
 class BleDiagnosticPage extends StatelessWidget {
-  const BleDiagnosticPage({super.key, required this.discovery});
+  const BleDiagnosticPage({super.key, required this.repository});
 
-  final BleDiscoveryService discovery;
+  final RescueRepository repository;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ResQsense BLE discovery')),
-      body: StreamBuilder<DiscoverySnapshot>(
-        stream: discovery.snapshots,
-        initialData: discovery.snapshot,
+      appBar: AppBar(title: const Text('ResQsense BLE diagnostic')),
+      body: StreamBuilder<RescueState>(
+        stream: repository.state,
+        initialData: repository.current,
         builder: (context, snapshot) {
-          final data = snapshot.data ?? discovery.snapshot;
+          final data = snapshot.data ?? repository.current;
+          final discovery = data.discovery;
+          final connecting =
+              data.connection == ConnectionPhase.connecting ||
+              data.connection == ConnectionPhase.validatingGatt ||
+              data.connection == ConnectionPhase.initializingTelemetry;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text('Permission: ${data.permission.name}'),
-              Text('BLE: ${_bleLabel(data.bleStatus)}'),
-              Text('Phase: ${data.phase.name}'),
-              Text('Scan in progress: ${data.scanInProgress}'),
+              Text('Permission: ${discovery.permission.name}'),
+              Text('BLE: ${_bleLabel(discovery.bleStatus)}'),
+              Text('Discovery: ${discovery.phase.name}'),
+              Text('Connection: ${data.connection.name}'),
+              Text('GATT/protocol compatible: ${data.protocolCompatible}'),
+              Text('Decode rejects: ${data.decodeRejectCount}'),
               if (data.errorMessage != null)
                 Text('Error: ${data.errorMessage}'),
               const SizedBox(height: 12),
@@ -88,28 +96,61 @@ class BleDiagnosticPage extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   ElevatedButton(
-                    onPressed: data.scanInProgress ? null : discovery.startScan,
+                    onPressed: discovery.scanInProgress
+                        ? null
+                        : repository.startScan,
                     child: const Text('Start Scan'),
                   ),
                   ElevatedButton(
-                    onPressed: data.scanInProgress ? discovery.stopScan : null,
+                    onPressed: discovery.scanInProgress
+                        ? repository.stopScan
+                        : null,
                     child: const Text('Stop Scan'),
                   ),
-                  if (data.phase == DiscoveryPhase.permissionPermanentlyDenied)
+                  ElevatedButton(
+                    onPressed: connecting || data.selectedDevice == null
+                        ? null
+                        : () => repository.connect(),
+                    child: const Text('Connect'),
+                  ),
+                  ElevatedButton(
+                    onPressed: connecting ? repository.cancelConnect : null,
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton(
+                    onPressed:
+                        data.connection == ConnectionPhase.disconnected ||
+                            data.connection == ConnectionPhase.disconnecting
+                        ? null
+                        : repository.disconnect,
+                    child: const Text('Disconnect'),
+                  ),
+                  if (discovery.phase ==
+                      DiscoveryPhase.permissionPermanentlyDenied)
                     ElevatedButton(
-                      onPressed: discovery.openSettings,
+                      onPressed: repository.openSettings,
                       child: const Text('Open Settings'),
                     ),
                 ],
               ),
               const SizedBox(height: 16),
               const Text('ResQsense candidates'),
-              if (data.candidates.isEmpty)
+              if (discovery.candidates.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text('No matching devices observed.'),
                 ),
-              ...data.candidates.map(_deviceTile),
+              ...discovery.candidates.map(
+                (device) => _deviceTile(data, device),
+              ),
+              const Divider(),
+              _deviceInfo(data),
+              const Divider(),
+              _radar(data),
+              const Divider(),
+              _vitals(data),
+              const Divider(),
+              _health(data),
             ],
           );
         },
@@ -117,9 +158,11 @@ class BleDiagnosticPage extends StatelessWidget {
     );
   }
 
-  Widget _deviceTile(RescueDevice device) {
+  Widget _deviceTile(RescueState state, RescueDevice device) {
+    final selected = state.selectedDevice?.id == device.id;
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      selected: selected,
       title: Text(
         device.advertisedName.isEmpty ? '(no name)' : device.advertisedName,
       ),
@@ -128,8 +171,98 @@ class BleDiagnosticPage extends StatelessWidget {
         'RSSI=${device.rssiDbm} dBm\n'
         'canonical service advertised=${device.advertisesCanonicalService}',
       ),
+      onTap: () => repository.selectDevice(device),
     );
   }
+
+  Widget _deviceInfo(RescueState state) {
+    final info = state.deviceInfo;
+    final device = state.selectedDevice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Device information'),
+        Text('Selected name: ${device?.advertisedName ?? 'none'}'),
+        Text('Selected id: ${device?.id ?? 'none'}'),
+        Text('Firmware: ${info?.firmwareVersion ?? 'unavailable'}'),
+        Text('Boot id: ${info?.bootIdentifier ?? 'unavailable'}'),
+        Text('Protocol: ${info?.header.protocolVersion ?? 'unavailable'}'),
+      ],
+    );
+  }
+
+  Widget _radar(RescueState state) {
+    final packet = state.radarFresh ? state.radar : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Radar'),
+        Text(
+          'Availability: ${_availability(state.radarFresh, packet != null)}',
+        ),
+        Text('Health: ${packet?.health.name ?? 'unavailable'}'),
+        Text('Target: ${packet?.target.name ?? 'unavailable'}'),
+        Text('Presence: ${packet?.presence.name ?? 'unavailable'}'),
+        Text('Moving distance cm: ${_n(packet?.movingDistanceCm)}'),
+        Text('Stationary distance cm: ${_n(packet?.stationaryDistanceCm)}'),
+        Text('Moving energy: ${_n(packet?.movingEnergy)}'),
+        Text('Stationary energy: ${_n(packet?.stationaryEnergy)}'),
+        Text('Detection episode: ${_n(packet?.detectionEpisode)}'),
+        Text('Sequence: ${_n(packet?.header.sequenceNumber)}'),
+      ],
+    );
+  }
+
+  Widget _vitals(RescueState state) {
+    final packet = state.vitalsFresh ? state.vitals : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Vitals'),
+        Text(
+          'Availability: ${_availability(state.vitalsFresh, packet != null)}',
+        ),
+        Text('Contact: ${packet?.contact.name ?? 'unavailable'}'),
+        Text('Measurement: ${packet?.status.name ?? 'unavailable'}'),
+        Text(
+          'Heart rate BPM: ${packet?.heartRateBpm?.toStringAsFixed(1) ?? 'unavailable'}',
+        ),
+        Text('SpO2 %: ${_n(packet?.spo2Percent)}'),
+        Text('Contact episode: ${_n(packet?.contactEpisode)}'),
+        Text(
+          'Acquisition duration s: ${_n(packet?.acquisitionDurationSeconds)}',
+        ),
+        Text('Sequence: ${_n(packet?.header.sequenceNumber)}'),
+      ],
+    );
+  }
+
+  Widget _health(RescueState state) {
+    final packet = state.statusFresh ? state.deviceStatus : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Device health'),
+        Text(
+          'Availability: ${_availability(state.statusFresh, packet != null)}',
+        ),
+        Text('Radar sensor: ${packet?.radarHealth.name ?? 'unavailable'}'),
+        Text('Optical sensor: ${packet?.opticalHealth.name ?? 'unavailable'}'),
+      ],
+    );
+  }
+
+  String _availability(bool fresh, bool hasPacket) {
+    if (fresh && hasPacket) {
+      return 'fresh';
+    }
+    if (!fresh) {
+      return 'unavailable/stale';
+    }
+    return 'unavailable';
+  }
+
+  String _n(Object? value) => value == null ? 'unavailable' : '$value';
 
   String _bleLabel(BleStatus status) {
     switch (status) {

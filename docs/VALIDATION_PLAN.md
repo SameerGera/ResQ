@@ -38,7 +38,7 @@ safely arranged stable materials. Never place someone under rubble.
 
 - **Procedure:** Connect and inspect service/characteristic UUIDs.
 - **Expected:** Matches `protocol/specification.md`.
-- **Evidence:** GATT discovery log.
+- **Evidence:** Human compile/run pending. Software path implemented in CP-02.
 - **Environment:** OnePlus 13R + ESP32.
 - **Current status:** PENDING
 
@@ -46,7 +46,7 @@ safely arranged stable materials. Never place someone under rubble.
 
 - **Procedure:** Subscribe to RADAR_DATA; decode notifies.
 - **Expected:** 20-byte version-1 RADAR_DATA packets.
-- **Evidence:** Decoded packet log.
+- **Evidence:** Human device run pending. Subscriptions implemented in CP-02.
 - **Environment:** OnePlus 13R + ESP32 + LD2410D.
 - **Current status:** PENDING
 

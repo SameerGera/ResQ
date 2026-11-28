@@ -1,13 +1,13 @@
 ---
 name: resqsense-checkpoint
-description: Execute a human-authorized ResQsense checkpoint using bounded inspection, targeted verification, context.md handoff and contribution-ledger updates.
+description: Execute a human-authorized ResQsense checkpoint using bounded inspection, context.md handoff, contribution-ledger updates and human-owned verification.
 ---
 
 # ResQsense checkpoint
 
 Execute only the checkpoint named in the current human prompt. This skill
-grants no additional permissions beyond that prompt. The native plan is
-a guardrail, not authorization.
+grants no additional permissions. The native plan is a guardrail, not
+authorization.
 
 ## Resume route
 
@@ -17,31 +17,38 @@ a guardrail, not authorization.
 4. Latest relevant contribution-ledger entry
 5. Only necessary implementation files
 
-Confirm on-disk state. Do not restart completed checkpoints. Do not
-repeat verification without a concrete reason.
+Confirm on-disk state. Do not restart completed checkpoints.
+
+## Human-owned verification
+
+Do not run `flutter build`, `flutter run`, `flutter test`, `dart test`,
+`flutter analyze`, `dart analyze`, Gradle, emulators, or device deploy
+unless a future human prompt explicitly authorizes that command.
+
+Write tests if useful. Format changed Dart files. Do not execute tests
+or analysis. Record unexecuted checks as PENDING. Never invent evidence.
+
+Provide exact human verification commands at checkpoint end.
 
 ## Procedure
 
 1. Identify the authorized checkpoint.
-2. Recover verified state from prompt, plan entry, ledger, and context.md.
+2. Recover state from prompt, plan, ledger, context.md, and disk.
 3. Update context.md before editing.
 4. Follow the prompt's inspection route.
 5. Reuse existing implementation. Preserve frontend, namespace, protocol.
 6. Implement the smallest correct authorized result.
-7. Keep context.md current at milestones, failures, and verification.
-8. Run only named targeted verification.
-9. Update implementation-plan statuses and append a ledger entry.
-10. If the prompt authorizes Git: inspect origin/branch, stage only
-    checkpoint paths, review the staged diff, commit after checks, push.
-    No force-push, reset, history rewrite, or remote replacement.
-11. STOP. Do not start the next checkpoint.
+7. Keep context.md current.
+8. Update implementation-plan statuses and append a ledger entry.
+9. Git only if the prompt authorizes it, and only after human
+   verification evidence when the prompt requires that sequence.
+   Stage explicit paths. No force-push or history rewrite.
+10. STOP. Do not start the next checkpoint.
 
 ## Failure handling
 
 - Unknown cause: bounded diagnostic before editing.
-- Compilation failure: smallest relevant corrective change.
-- Missing hardware: leave physical verification pending.
-- Missing dependency: install only if authorized.
+- Missing hardware: physical verification remains PENDING.
 - Protocol conflict: report; do not silently redefine the wire contract.
-- Origin URL mismatch or ambiguous Git conflict: STOP and report.
+- Origin URL mismatch: STOP and report.
 - Ambiguous destructive action: do not execute.

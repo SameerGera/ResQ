@@ -11,9 +11,9 @@ Physical sensors
   -> ESP32 acquisition and validation
   -> BLE packet encoder
   -> Flutter BLE discovery               [implemented CP-01]
-  -> Flutter BLE connection service      [planned CP-02]
+  -> Flutter BLE connection service      [implemented CP-02]
   -> Binary decoder                      [implemented CP-00]
-  -> Sensor repository                   [planned]
+  -> Sensor repository                   [implemented CP-02 telemetry subset]
   -> Detection and assessment engines    [planned]
   -> Alarm and persistence services      [planned]
   -> Riverpod reactive state             [planned]
@@ -82,7 +82,7 @@ CP-00 used the Flutter SDK, `flutter_test`, and packages created by
 | Protocol spec and test vectors | Implemented (CP-00) |
 | Packet models and decoder | Implemented (CP-00) |
 | Android BLE permissions and discovery | Implemented (CP-01); physical discovery PENDING |
-| Live BLE GATT connection | Planned (CP-02) |
+| Live BLE GATT connection and telemetry | Implemented (CP-02); human compile/physical PENDING |
 | Alarm, assessment, reliability | Planned (CP-03–CP-05) |
 | SQLite persistence | Planned (CP-06) |
 | Frontend integration | Planned (CP-07) |

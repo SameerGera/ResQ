@@ -2,47 +2,56 @@
 
 ## Current checkpoint
 
-- Checkpoint identifier: CP-01
-- Authorized objective: Continuity, Android BLE permissions, physical discovery, Git sync
-- Current execution status: PARTIAL — software implemented and pushed; debug APK and physical discovery left for human
-- Authorized implementation boundaries: no GATT, telemetry, alarms, or CP-02
+- Checkpoint identifier: CP-02
+- Authorized objective: BLE connection, GATT validation, live telemetry, typed state
+- Current execution status: PARTIAL — software IMPLEMENTED; agent did not verify; Git commit not created
+- Authorized implementation boundaries: no alarms, CP-03, builds, tests, analyze, or verified commit
 
 ## Completed work
 
-- CP-01 software: permissions, scan lifecycle, diagnostic, handoff policy
-- Local commit `deec1d1` pushed to origin main (`54e16e5..deec1d1`)
+- Human-owned verification policy in AGENTS.md and SKILL.md
+- Shared BLE owner via RescueRepository
+- BleConnectionService: connect/cancel/disconnect, GATT checks, DEVICE_INFO, boot-id vs DEVICE_STATUS, radar/vital/status notify
+- RescueState freshness (radar 2s, vitals 3s, status 3s), session generation
+- Diagnostic extended for connect and decoded telemetry
+- sequence.dart + unexecuted sequence_test.dart
+- Docs/ledger updated as PENDING verification
 
 ## Work in progress
 
-- None in agent. Human: `flutter run -t lib/main_ble_diagnostic.dart` on OnePlus 13R with real ESP32
+- Human compilation, analysis, tests, and physical ESP32 session
+- Phase 2 Git after human evidence and authorization
 
 ## Verification
 
-- Analyze: no issues. Matching tests: 4 passed
-- Debug APK: stopped by human during assembleDebug; not completed
-- Physical validation status: PENDING
+- Agent executed: dart format on CP-02 Dart files only
+- Agent did not run flutter analyze, test, build, or run
+- Automated verification: PENDING
+- Physical validation: PENDING
+- CP-01 physical discovery: PENDING
 
 ## Blockers and limitations
 
-- Physical ESP32 not observed
-- Debug APK not built in this session
+- No physical ESP32 evidence yet
 - SECURITY ARCHITECTURE: HUMAN REQUIREMENTS PENDING
-- Discovery is not GATT validation or authentication
+- Discovery name match is not GATT authentication
 
 ## Git state
 
-- Branch: main
-- Checkpoint commit: deec1d1
-- Origin: https://github.com/SameerGera/ResQ.git
-- Push: succeeded `54e16e5..deec1d1  main -> main`
-- Note: this context.md hash note is post-push local handoff; do not make a follow-up commit solely to record the hash
+- Inspect at finalization. Origin must remain https://github.com/SameerGera/ResQ.git
+- Working tree has uncommitted CP-02 files. Do not create a verified commit until the human supplies evidence and authorizes it.
 
 ## Resume instructions
 
-- Do not reimplement CP-01 software
-- Do not start CP-02 until a human CP-02 prompt
-- Next human action: USB debug, grant BLE permissions, scan `ResQsense-01`
+- Do not reimplement CP-02 software unless a defect is identified
+- Do not start CP-03
+- Do not run builds/tests/analyze unless a new human prompt authorizes them
+- Next human: commands in the CP-02 report; then authorize commit/push if evidence passes
 
 ## Canonical references
 
-- AGENTS.md, docs/IMPLEMENTATION_PLAN.md CP-01, contribution-ledger.md CP-01, lib/services/ble_discovery_service.dart, lib/main_ble_diagnostic.dart
+- lib/data/repositories/rescue_repository.dart
+- lib/services/ble_connection_service.dart
+- lib/main_ble_diagnostic.dart
+- lib/core/protocol/packet_decoder.dart
+- protocol/specification.md

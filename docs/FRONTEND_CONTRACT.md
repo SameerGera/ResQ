@@ -1,10 +1,11 @@
 # Frontend integration contract
 
-Planned API for the separately developed frontend. **RescueRepository
-is not implemented.** CP-01 added an immutable `RescueDevice` discovery
-candidate model (`lib/data/models/rescue_device.dart`) and a standalone
-diagnostic entry `lib/main_ble_diagnostic.dart`. Those are not the
-production frontend and do not implement connection or telemetry.
+Planned API for the separately developed frontend. CP-02 implements a
+concrete `RescueRepository` subset: discovery, explicit connect/cancel/
+disconnect, and reactive `RescueState` with independent radar, vital,
+and device-status packets. Not implemented: `startMonitoring`,
+`acknowledgeAlarm`, `getHistory`, alarms, or assessment. The diagnostic
+uses this repository; it is not the production frontend.
 
 Authorized refinements may occur in later checkpoints. Missing
 measurements remain null. No fabricated BPM, SpO2, distance, or

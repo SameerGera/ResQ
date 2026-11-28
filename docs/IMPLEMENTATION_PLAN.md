@@ -39,8 +39,8 @@ Physical verification is tracked independently of automated checks.
 - **Scope:** BLE connection, GATT validation, notify subscriptions.
 - **Prerequisite:** CP-01 physical discovery accepted.
 - **Acceptance:** Actual hardware packets reach the decoder.
-- **Implementation status:** PENDING
-- **Automated verification status:** PENDING
+- **Implementation status:** IMPLEMENTED (connection, GATT, subscriptions, repository, diagnostic). Not verified.
+- **Automated verification status:** PENDING (human-owned; agent did not run analyze/test/build)
 - **Physical verification status:** PENDING
 
 ## CP-03 — Radar detection and alarm

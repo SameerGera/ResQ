@@ -71,3 +71,28 @@ does not imply real hardware validation.
 - **Blockers:** None for software implementation. Automated APK check deferred to human.
 - **Deferred work:** Human debug run and ESP32 scan (V02/V03). CP-02 GATT.
 - **Final checkpoint status:** PARTIAL (implementation complete; automated PARTIAL; physical PENDING).
+
+## CP-02 — 2026-11-28
+
+- **Checkpoint identifier:** CP-02
+- **Date:** 2026-11-28
+- **Requested implementation:** Shared BLE owner, explicit connection/disconnect, GATT validation, DEVICE_INFO decode, boot-id compatibility, independent radar/vital/status subscriptions, typed RescueState repository, diagnostic telemetry display, human-owned verification policy. No builds/tests by agent. No verified commit until human evidence.
+- **Actual implementation:** RescueRepository owns one FlutterReactiveBle, BleDiscoveryService, and BleConnectionService. Connect stops scan, 10s connection timeout, GATT characteristic property checks, CP-00 decoder on DEVICE_INFO and notifies, wraparound sequence gating, freshness 2s/3s/3s, session generation invalidation. Diagnostic: select, connect, cancel, disconnect, decoded fields. CONTROL not written. No alarms.
+- **Exact files created or modified:**
+  - `AGENTS.md`, `.cursor/skills/resqsense-checkpoint/SKILL.md`, `context.md`
+  - `lib/core/protocol/sequence.dart`
+  - `lib/data/models/rescue_state.dart`
+  - `lib/data/repositories/rescue_repository.dart`
+  - `lib/services/ble_connection_service.dart`
+  - `lib/main_ble_diagnostic.dart`
+  - `test/core/sequence_test.dart` (not executed)
+  - `README.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/FRONTEND_CONTRACT.md`, `docs/VALIDATION_PLAN.md`, `contribution-ledger.md`
+- **Existing systems reused:** flutter_reactive_ble, PermissionService, BleDiscoveryService plugin instance, RescueDevice, BleUuids, PacketDecoder, packet models.
+- **Dependency changes:** none
+- **Verification commands:** none executed by agent (human-owned policy).
+- **Actual verification outcomes:** Not run. PENDING.
+- **Physical verification status:** PENDING. CP-01 physical discovery also still PENDING.
+- **Known limitations:** Firmware may be absent. Name match is not authentication. Freshness defaults are provisional. No automatic reconnection (CP-05).
+- **Blockers:** None for software implementation. Git Phase 2 (commit/push) waits for human verification evidence.
+- **Deferred work:** Human analyze/test/run and ESP32 connect. CP-03 alarms.
+- **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).

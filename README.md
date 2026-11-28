@@ -24,12 +24,12 @@ Planned pipeline: sensors → ESP32 → BLE packets → Flutter connection
 service → binary decoder → repositories and engines → Riverpod →
 separately developed frontend.
 
-**Implemented:** CP-00 decoder foundation. CP-01 Android BLE permissions,
-bounded scan/discovery, and a standalone hardware diagnostic. Physical
-ESP32 discovery is not yet verified.
+**Implemented:** CP-00 decoder. CP-01 discovery. CP-02 GATT connection,
+live telemetry subscriptions, and diagnostic display of decoded packets.
+Human compile/analysis/tests and physical ESP32 verification are pending.
 
-**Not implemented:** GATT connection, telemetry, alarms, persistence,
-Riverpod providers, frontend integration, and firmware.
+**Not implemented:** alarms, assessment, persistence, Riverpod production
+frontend integration, and firmware.
 
 Details: `docs/ARCHITECTURE.md`, `protocol/specification.md`.
 
@@ -50,9 +50,10 @@ flutter run -t lib/main_ble_diagnostic.dart
 Decoder tests remain `flutter test test/protocol/packet_decoder_test.dart`.
 Those bytes are deterministic unit-test inputs, not live sensor readings.
 
-The diagnostic is an engineering scan surface only. It does not connect
-or show sensor readings. Physical discovery requires OnePlus 13R and a
-real ESP32 advertising `ResQsense-01`.
+Diagnostic: `flutter run -t lib/main_ble_diagnostic.dart`
+
+Scan, select a candidate, Connect, observe decoded radar/vitals/status.
+Disconnect must drop live readings. Physical verification is human-owned.
 
 ## Canonical documentation
 
