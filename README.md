@@ -24,13 +24,12 @@ Planned pipeline: sensors → ESP32 → BLE packets → Flutter connection
 service → binary decoder → repositories and engines → Riverpod →
 separately developed frontend.
 
-**Implemented in this repository (CP-00):** Android-only Flutter
-project skeleton, canonical documentation, BLE protocol specification,
-shared decoder test vectors, immutable packet models, and a strict
-pure-Dart binary decoder with unit tests.
+**Implemented:** CP-00 decoder foundation. CP-01 Android BLE permissions,
+bounded scan/discovery, and a standalone hardware diagnostic. Physical
+ESP32 discovery is not yet verified.
 
-**Not implemented:** live BLE, alarms, persistence, Riverpod providers,
-frontend integration, and firmware.
+**Not implemented:** GATT connection, telemetry, alarms, persistence,
+Riverpod providers, frontend integration, and firmware.
 
 Details: `docs/ARCHITECTURE.md`, `protocol/specification.md`.
 
@@ -44,13 +43,16 @@ Details: `docs/ARCHITECTURE.md`, `protocol/specification.md`.
 
 ```text
 flutter pub get
-dart format lib/core/protocol lib/data/models test/protocol
-flutter analyze lib/core/protocol lib/data/models test/protocol
-flutter test test/protocol/packet_decoder_test.dart
+flutter test test/services/ble_discovery_matching_test.dart
+flutter run -t lib/main_ble_diagnostic.dart
 ```
 
-Decoder tests consume `protocol/test_vectors.json`. Those bytes are
-deterministic unit-test inputs, not live sensor readings.
+Decoder tests remain `flutter test test/protocol/packet_decoder_test.dart`.
+Those bytes are deterministic unit-test inputs, not live sensor readings.
+
+The diagnostic is an engineering scan surface only. It does not connect
+or show sensor readings. Physical discovery requires OnePlus 13R and a
+real ESP32 advertising `ResQsense-01`.
 
 ## Canonical documentation
 

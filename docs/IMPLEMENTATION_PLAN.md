@@ -29,8 +29,8 @@ Physical verification is tracked independently of automated checks.
 - **Scope:** Android BLE permissions and real device scan.
 - **Prerequisite:** CP-00 VERIFIED COMPLETE (automated).
 - **Acceptance:** OnePlus 13R discovers the physical ESP32.
-- **Implementation status:** PENDING
-- **Automated verification status:** PENDING
+- **Implementation status:** VERIFIED COMPLETE (permissions, scan lifecycle, diagnostic entry; no GATT)
+- **Automated verification status:** PARTIAL (`flutter analyze` CP-01 sources: no issues; matching tests 4 passed. Debug APK build stopped by human and left for human verification.)
 - **Physical verification status:** PENDING
 
 ## CP-02 — Connection, GATT, subscriptions

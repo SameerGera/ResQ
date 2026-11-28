@@ -22,7 +22,7 @@ safely arranged stable materials. Never place someone under rubble.
 
 - **Procedure:** Request and confirm BLE/location permissions on device.
 - **Expected:** App can scan after grant.
-- **Evidence:** Device logs / screenshots from a later checkpoint.
+- **Evidence:** Software path implemented; not exercised on OnePlus 13R in CP-01.
 - **Environment:** OnePlus 13R.
 - **Current status:** PENDING
 

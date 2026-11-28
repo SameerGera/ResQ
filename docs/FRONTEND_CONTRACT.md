@@ -1,8 +1,10 @@
 # Frontend integration contract
 
-Planned API for the separately developed frontend. **Not implemented
-in CP-00.** Do not add empty repositories, mock repositories, or
-placeholder providers here.
+Planned API for the separately developed frontend. **RescueRepository
+is not implemented.** CP-01 added an immutable `RescueDevice` discovery
+candidate model (`lib/data/models/rescue_device.dart`) and a standalone
+diagnostic entry `lib/main_ble_diagnostic.dart`. Those are not the
+production frontend and do not implement connection or telemetry.
 
 Authorized refinements may occur in later checkpoints. Missing
 measurements remain null. No fabricated BPM, SpO2, distance, or

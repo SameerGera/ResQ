@@ -41,3 +41,33 @@ does not imply real hardware validation.
 - **Blockers:** None for CP-00 automated acceptance.
 - **Deferred work:** CP-01 through CP-08 (permissions, discovery, GATT, alarms, assessment, reliability, SQLite, frontend, physical validation).
 - **Final checkpoint status:** VERIFIED COMPLETE (implementation + automated). PHYSICAL VERIFICATION PENDING.
+
+## CP-01 — 2026-11-28
+
+- **Checkpoint identifier:** CP-01
+- **Date:** 2026-11-28
+- **Requested implementation:** context.md continuity, AGENTS/SKILL Git+handoff policy, Android BLE permissions, real discovery lifecycle, diagnostic entry, targeted verification, commit/push.
+- **Actual implementation:** Permission and discovery services, RescueDevice, advertisement matching, standalone diagnostic, AndroidManifest BLE permissions, authorized packages. No GATT/connect. Debug APK build was started then stopped at human request.
+- **Exact files created or modified:**
+  - `context.md`, `AGENTS.md`, `.cursor/skills/resqsense-checkpoint/SKILL.md`
+  - `pubspec.yaml`, `pubspec.lock`
+  - `android/app/src/main/AndroidManifest.xml`
+  - `lib/data/models/rescue_device.dart`
+  - `lib/services/permission_service.dart`, `ble_discovery_matching.dart`, `ble_discovery_service.dart`
+  - `lib/main_ble_diagnostic.dart`
+  - `test/services/ble_discovery_matching_test.dart`
+  - `README.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/VALIDATION_PLAN.md`, `docs/FRONTEND_CONTRACT.md`, `contribution-ledger.md`
+- **Existing systems reused:** `BleUuids`, Flutter Android scaffold, `lib/main.dart` production entry (unchanged), decoder/protocol (unchanged).
+- **Dependency changes:** `flutter_reactive_ble` 5.6.0, `permission_handler` 12.0.3, `device_info_plus` 12.4.0 (plus transitives). No Riverpod/audio/sqlite.
+- **Verification commands:**
+  - `flutter pub get`
+  - `dart format lib/data/models/rescue_device.dart lib/services lib/main_ble_diagnostic.dart test/services`
+  - `flutter analyze lib/data/models/rescue_device.dart lib/services lib/main_ble_diagnostic.dart test/services` (no issues after import/`String?` fixes)
+  - `flutter test test/services/ble_discovery_matching_test.dart` (4 passed)
+  - `flutter build apk --debug -t lib/main_ble_diagnostic.dart` started, then stopped by human during `assembleDebug`
+- **Actual verification outcomes:** Analyze clean. Matching tests 4/4. Debug APK not completed. Decoder tests not rerun (decoder unchanged).
+- **Physical verification status:** PENDING
+- **Known limitations:** Name-only match is not GATT proof. No connect. RSSI is not distance or confidence. `flutter` via `C:\flutter\flutter\bin\flutter.bat`.
+- **Blockers:** None for software implementation. Automated APK check deferred to human.
+- **Deferred work:** Human debug run and ESP32 scan (V02/V03). CP-02 GATT.
+- **Final checkpoint status:** PARTIAL (implementation complete; automated PARTIAL; physical PENDING).

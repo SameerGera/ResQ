@@ -10,7 +10,8 @@ packet models, and a pure-Dart decoder. Later boxes are planned.
 Physical sensors
   -> ESP32 acquisition and validation
   -> BLE packet encoder
-  -> Flutter BLE connection service      [planned]
+  -> Flutter BLE discovery               [implemented CP-01]
+  -> Flutter BLE connection service      [planned CP-02]
   -> Binary decoder                      [implemented CP-00]
   -> Sensor repository                   [planned]
   -> Detection and assessment engines    [planned]
@@ -49,16 +50,17 @@ Binary layouts: `protocol/specification.md`.
 
 ## Planned dependencies (do not install until the requiring checkpoint)
 
-- `flutter_reactive_ble`
-- `flutter_riverpod`
-- `permission_handler`
-- `audioplayers`
-- `vibration`
-- `wakelock_plus`
-- `sqflite`
+- `flutter_reactive_ble` (installed CP-01)
+- `permission_handler` (installed CP-01)
+- `device_info_plus` (installed CP-01; runtime Android SDK)
+- `flutter_riverpod` (later)
+- `audioplayers` (later)
+- `vibration` (later)
+- `wakelock_plus` (later)
+- `sqflite` (later)
 
-CP-00 uses only the Flutter SDK, `flutter_test`, and packages created
-by `flutter create` (`material_ui`, `cupertino_icons`, `flutter_lints`).
+CP-00 used the Flutter SDK, `flutter_test`, and packages created by
+`flutter create`. CP-01 added the BLE discovery packages above.
 
 ## Invariants
 
@@ -79,7 +81,8 @@ by `flutter create` (`material_ui`, `cupertino_icons`, `flutter_lints`).
 | Flutter Android project | Implemented (CP-00) |
 | Protocol spec and test vectors | Implemented (CP-00) |
 | Packet models and decoder | Implemented (CP-00) |
-| Live BLE / GATT | Planned (CP-01, CP-02) |
+| Android BLE permissions and discovery | Implemented (CP-01); physical discovery PENDING |
+| Live BLE GATT connection | Planned (CP-02) |
 | Alarm, assessment, reliability | Planned (CP-03–CP-05) |
 | SQLite persistence | Planned (CP-06) |
 | Frontend integration | Planned (CP-07) |

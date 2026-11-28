@@ -10,10 +10,10 @@ The frontend is developed separately. There is no cloud backend.
 
 - Human: final authority over scope, protocol revisions, destructive
   actions, and physical acceptance.
-- This repository's canonical documents: architecture and wire contract.
+- Canonical documents: architecture and wire contract.
 - Executor: bounded implementation of a human-authorized checkpoint.
-- Firmware team: ESP32 acquisition, validity, episode counters, BLE encode.
-- Frontend team: rendering and controls only.
+- Native Cursor plan: architectural guardrail, not implementation
+  authorization. Checkpoint prompts grant execution authority.
 
 Do not create competing sources of truth. Do not silently redefine the
 wire protocol. Do not invent hardware measurements or verification.
@@ -32,12 +32,11 @@ scans; no rereading unchanged files; no full test suite; no full
 production build; no broad lint/typecheck; no repeated verification or
 self-review loops; no second reviewer; no speculative architecture
 investigation; no unrelated refactors or cleanup; no dependency upgrades;
-no speculative package installation; no documentation expansion; no Git
-operations.
+no speculative package installation; no documentation expansion; no
+unauthorized Git operations.
 
 Local exceptions exist only when the authorized checkpoint prompt lists
-them (for example SDK version check, Flutter init, `pub get`, targeted
-format/analyze/tests, named documentation, protocol/decoder work).
+them.
 
 ## Architecture invariants
 
@@ -49,38 +48,52 @@ format/analyze/tests, named documentation, protocol/decoder work).
 - Missing measurements are null/unavailable, never fabricated zeros.
 - No cloud, no custom native Kotlin backend, no AI/TinyML.
 
-Wire layouts live in `protocol/specification.md` only.
+## Resume inspection
 
-## Context loading
+1. AGENTS.md
+2. context.md
+3. Matching `docs/IMPLEMENTATION_PLAN.md` entry
+4. Latest relevant `contribution-ledger.md` entry
+5. Only source files required to resume
 
-1. Read the current authorized checkpoint prompt.
-2. Consult the matching `docs/IMPLEMENTATION_PLAN.md` entry.
-3. Read the latest relevant `contribution-ledger.md` entry.
-4. Read only necessary architecture or protocol sections.
-5. Inspect only relevant implementation files.
+Confirm on-disk state. Do not blindly trust a stale handoff. Do not
+restart completed checkpoints or repeat verification without a concrete
+reason.
 
-Never require reading all documentation on every run.
+## context.md
+
+Maintain root `context.md` as a rolling execution handoff (not a second
+architecture document). Update before work begins, after meaningful
+milestones, after failures, before and after verification, and before
+commit. Replace stale execution state. Never store secrets. Chronology
+belongs in `contribution-ledger.md`.
+
+## Checkpoint Git (only when the checkpoint prompt authorizes it)
+
+Authorized remote: `https://github.com/SameerGera/ResQ.git`.
+
+Inspect status, branch, origin URL, and HEAD. If origin differs, STOP.
+Preserve unrelated user work. Stage only checkpoint-attributable paths
+(never `git add -A`). Exclude secrets, `local.properties`, keystores,
+build outputs, and IDE caches. Commit after required automated checks
+with a Conventional Commit message including the checkpoint id. Push
+the authorized branch. Do not force-push, reset, rewrite history,
+rebase/merge unrelated history, or replace the remote. Record actual
+commit hash and push outcome. Physical verification may remain pending.
 
 ## Verification and ledger
 
-Run only targeted checks named by the checkpoint. Record actual command
-outcomes. Never invent pass results, metrics, or hardware evidence.
-
-After implementation, update the checkpoint's plan statuses and append
-an accurate `contribution-ledger.md` entry (requested vs actual files,
-verification, physical status, blockers, deferred work).
+Run only targeted checks named by the checkpoint. Record actual outcomes.
+Update plan statuses and append a ledger entry.
 
 Statuses: PENDING, IN PROGRESS, VERIFIED COMPLETE, PARTIAL, BLOCKED.
-VERIFIED COMPLETE means authorized implementation and relevant automated
-checks passed. It does not imply physical hardware validation.
+VERIFIED COMPLETE does not imply physical hardware validation.
 
 ## Checkpoint authorization
 
-Never automatically authorize CP-01 or later. Human prompt is required.
+Never automatically authorize the next checkpoint. Human prompt required.
 
 ## STOP
 
 Stop when the authorized checkpoint meets acceptance or hits a genuine
-blocker (missing SDK, protocol conflict, ambiguous destructive action,
-missing hardware for physical claims). Do not start the next checkpoint,
-polish, commit, push, or deploy.
+blocker. Do not start the next checkpoint or polish beyond scope.
