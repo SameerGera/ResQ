@@ -2,14 +2,14 @@
 
 Experimental low-cost search-and-rescue sensing probe. An ESP32-C6
 handheld stick publishes 24 GHz presence radar and optical pulse
-oximeter measurements to a Flutter Android app over BLE GATT.
+oximeter measurements to a Flutter Android app over Wi-Fi SoftAP JSON.
 
 This is a prototype, not a clinically or operationally validated
 rescue instrument.
 
 ## Hardware
 
-- SmartElex ESP32-C6 Pico (BLE peripheral / GATT server)
+- SmartElex ESP32-C6 Pico (SoftAP JSON telemetry; BLE GATT historical)
 - Hi-Link HLK-LD2410D 24 GHz presence radar
 - MAX30100 optical pulse oximeter
 - Physical test phone: OnePlus 13R (when hardware work is authorized)
@@ -20,41 +20,42 @@ this repository.
 
 ## Architecture (planned vs implemented)
 
-Planned pipeline: sensors → ESP32 → BLE packets → Flutter connection
-service → binary decoder → repositories and engines → Riverpod →
-separately developed frontend.
+Active pipeline: sensors → ESP32 aggregation → SoftAP HTTP JSON →
+JSON decoder → repository / detection / alarm. BLE GATT is historical.
 
-**Implemented:** CP-00 decoder. CP-01 discovery. CP-02 GATT connection
-and live telemetry. CP-03 radar detection engine, finite audible
-alarm, vibration, acknowledgement, and foreground wake lock. Human
+**Implemented:** CP-00 historical BLE decoder. CP-03 detection/alarm.
+CP-03M SoftAP JSON transport (provisional firmware contract). Human
 analyze/test/build and physical ESP32 verification are pending.
 
 **Not implemented:** assessment lifecycle, SQLite, Riverpod production
-frontend integration, and firmware.
+frontend integration, and confirmed firmware JSON.
 
-Details: `docs/ARCHITECTURE.md`, `protocol/specification.md`.
+Details: `docs/ARCHITECTURE.md`, `protocol/wifi_json_specification.md`.
 
 ## Prerequisites
 
 - Flutter SDK (development used 3.50.1 / Dart 3.14.0)
 - Android toolchain for later device checkpoints
-- Physical ESP32 hardware is required for BLE and sensor acceptance
+- Physical ESP32 hardware is required for SoftAP and sensor acceptance
 
 ## Commands (implemented functionality)
 
 ```text
 flutter pub get
-flutter test test/services/ble_discovery_matching_test.dart
-flutter run -t lib/main_ble_diagnostic.dart
+flutter test test/protocol/json_telemetry_decoder_test.dart
+flutter test test/domain/detection_engine_test.dart
+flutter run -t lib/main_wifi_diagnostic.dart
 ```
 
-Decoder tests remain `flutter test test/protocol/packet_decoder_test.dart`.
-Those bytes are deterministic unit-test inputs, not live sensor readings.
+Historical BLE decoder tests remain
+`flutter test test/protocol/packet_decoder_test.dart`.
+Those bytes are not live sensor readings.
 
-Diagnostic: `flutter run -t lib/main_ble_diagnostic.dart`
+Diagnostic: `flutter run -t lib/main_wifi_diagnostic.dart`
 
-Scan, select a candidate, Connect, observe decoded radar/vitals/status.
-Disconnect must drop live readings. Physical verification is human-owned.
+Join SSID `ResQsense-01` in Android Wi-Fi settings, Connect, observe
+decoded radar/vitals. Disconnect must drop live readings. Physical
+verification is human-owned. JSON contract is provisional.
 
 ## Canonical documentation
 
@@ -64,7 +65,8 @@ Disconnect must drop live readings. Physical verification is human-owned.
 - `docs/IMPLEMENTATION_PLAN.md` — gated checkpoints
 - `docs/FRONTEND_CONTRACT.md` — planned frontend API
 - `docs/VALIDATION_PLAN.md` — acceptance matrix
-- `protocol/specification.md` — BLE wire contract
+- `protocol/wifi_json_specification.md` — provisional SoftAP JSON contract
+- `protocol/specification.md` — historical BLE wire contract (superseded)
 - `contribution-ledger.md` — chronological implementation evidence
 
 ## Limitations

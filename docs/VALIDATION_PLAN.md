@@ -4,7 +4,7 @@ Acceptance matrix. Evidence must be real command output or real
 hardware notes. Do not fabricate results. Engineering targets below
 are targets, not measured values.
 
-Physical BLE tests use OnePlus 13R and the actual ESP32. The emulator
+Physical SoftAP tests use OnePlus 13R and the actual ESP32. The emulator
 is for non-hardware checks only. Controlled obstruction tests use
 safely arranged stable materials. Never place someone under rubble.
 

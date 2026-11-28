@@ -1,49 +1,32 @@
 import 'dart:async';
 
-import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
-
-import '../../core/protocol/packet_decoder.dart';
+import '../../core/protocol/wifi_transport.dart';
 import '../../domain/detection_engine.dart';
 import '../../services/alarm_service.dart';
-import '../../services/ble_connection_service.dart';
-import '../../services/ble_discovery_service.dart';
 import '../../services/monitoring_service.dart';
-import '../../services/permission_service.dart';
+import '../../services/wifi_telemetry_service.dart';
 import '../models/detection_event.dart';
-import '../models/rescue_device.dart';
 import '../models/rescue_state.dart';
 
-/// Application-level owner of the BLE plugin, discovery, connection, and alerts.
+/// Application-level owner of Wi-Fi telemetry, detection, and alerts.
 final class RescueRepository {
   RescueRepository({
-    FlutterReactiveBle? ble,
-    PermissionService? permissions,
-    PacketDecoder decoder = const PacketDecoder(),
+    WifiTelemetryService? telemetry,
     DetectionEngine? detectionEngine,
     AlarmService? alarmService,
     MonitoringService? monitoringService,
-  }) : _ble = ble ?? FlutterReactiveBle() {
-    _permissions = permissions ?? PermissionService();
-    discovery = BleDiscoveryService(ble: _ble, permissionService: _permissions);
-    _connection = BleConnectionService(
-      ble: _ble,
-      permissions: _permissions,
-      discovery: discovery,
-      decoder: decoder,
-    );
+  }) : _telemetry = telemetry ?? WifiTelemetryService() {
     _detection = detectionEngine ?? DetectionEngine();
     _alarm = alarmService ?? AlarmService();
     _monitoring = monitoringService ?? MonitoringService();
   }
 
+  /// Provisional: 1 Hz poll; 2 s radar window allows one missed document.
   static const radarFreshnessMs = 2000;
   static const vitalsFreshnessMs = 3000;
   static const statusFreshnessMs = 3000;
 
-  final FlutterReactiveBle _ble;
-  late final PermissionService _permissions;
-  late final BleDiscoveryService discovery;
-  late final BleConnectionService _connection;
+  final WifiTelemetryService _telemetry;
   late final DetectionEngine _detection;
   late final AlarmService _alarm;
   late final MonitoringService _monitoring;
@@ -51,8 +34,7 @@ final class RescueRepository {
   final _clock = Stopwatch()..start();
   final _controller = StreamController<RescueState>.broadcast();
 
-  StreamSubscription<DiscoverySnapshot>? _discoverySub;
-  StreamSubscription<BleLinkUpdate>? _linkSub;
+  StreamSubscription<WifiLinkUpdate>? _linkSub;
   Timer? _freshnessTimer;
   bool _disposed = false;
   bool _foreground = true;
@@ -63,67 +45,24 @@ final class RescueRepository {
   Stream<RescueState> get state => _controller.stream;
 
   void start() {
-    discovery.start();
-    _connection.start();
-    _discoverySub = discovery.snapshots.listen((snapshot) {
-      _emit(_state.copyWith(discovery: snapshot));
-    });
-    _linkSub = _connection.updates.listen(_onLink);
-    unawaited(discovery.refreshReadiness());
+    _linkSub = _telemetry.updates.listen(_onLink);
+    _emit(_state.copyWith(endpoint: _telemetry.endpoint));
   }
 
-  Future<void> startScan() => discovery.startScan();
-
-  Future<void> stopScan() => discovery.stopScan();
-
-  Future<bool> openSettings() => discovery.openSettings();
-
-  void selectDevice(RescueDevice device) {
-    if (_disposed) {
-      return;
-    }
-    _emit(_state.copyWith(selectedDevice: device, clearError: true));
+  void setEndpoint(Uri uri) {
+    _telemetry.setEndpoint(uri);
+    _emit(_state.copyWith(endpoint: uri, clearError: true));
   }
 
-  Future<void> connect([String? deviceId]) {
-    final id = deviceId ?? _state.selectedDevice?.id;
-    if (id == null || id.isEmpty) {
-      _emit(
-        _state.copyWith(
-          connection: ConnectionPhase.error,
-          errorMessage: 'Select a ResQsense device before connecting.',
-        ),
-      );
-      return Future<void>.value();
+  Future<void> connect([Uri? uri]) {
+    if (uri != null) {
+      _telemetry.setEndpoint(uri);
+      _emit(_state.copyWith(endpoint: uri, clearError: true));
     }
-    if (_state.selectedDevice == null || _state.selectedDevice!.id != id) {
-      RescueDevice? match;
-      for (final candidate in _state.discovery.candidates) {
-        if (candidate.id == id) {
-          match = candidate;
-          break;
-        }
-      }
-      _emit(
-        _state.copyWith(
-          selectedDevice:
-              match ??
-              RescueDevice(
-                id: id,
-                advertisedName: '',
-                rssiDbm: 0,
-                advertisesCanonicalService: false,
-                lastObserved: DateTime.now(),
-              ),
-        ),
-      );
-    }
-    return _connection.connect(id);
+    return _telemetry.connect(uri);
   }
 
-  Future<void> cancelConnect() => _connection.cancelConnect();
-
-  Future<void> disconnect() => _connection.disconnect();
+  Future<void> disconnect() => _telemetry.stop();
 
   Future<void> acknowledgeAlarm() async {
     _detection.acknowledge();
@@ -140,8 +79,8 @@ final class RescueRepository {
   List<DetectionEvent> getHistory() => _detection.events;
 
   void setForeground(bool foreground) {
-    discovery.setForeground(foreground);
     _foreground = foreground;
+    _telemetry.setForeground(foreground);
     if (!foreground) {
       _alarm.setOutputsAllowed(false);
       unawaited(_alarm.stop());
@@ -149,30 +88,27 @@ final class RescueRepository {
     unawaited(_reconcileMonitoring());
   }
 
-  Future<void> refreshReadiness() => discovery.refreshReadiness();
-
   Future<void> dispose() async {
     _disposed = true;
     _freshnessTimer?.cancel();
-    await _discoverySub?.cancel();
     await _linkSub?.cancel();
     await _alarm.dispose();
     await _monitoring.dispose();
-    await _connection.dispose();
-    await discovery.dispose();
+    await _telemetry.dispose();
     await _controller.close();
   }
 
-  void _onLink(BleLinkUpdate update) {
+  void _onLink(WifiLinkUpdate update) {
     if (_disposed) {
       return;
     }
-    if (update.phase == BleLinkPhase.connecting) {
+    if (update.phase == WifiLinkPhase.connecting) {
       _acceptedGeneration = update.generation;
       _stopFreshness();
       _emit(
         _clearedSession(
           connection: ConnectionPhase.connecting,
+          endpoint: update.endpoint,
           clearError: true,
         ),
       );
@@ -185,49 +121,62 @@ final class RescueRepository {
     _acceptedGeneration = update.generation;
 
     if (update.decodeRejected) {
-      _emit(_state.copyWith(decodeRejectCount: _state.decodeRejectCount + 1));
+      _emit(
+        _state.copyWith(
+          decodeRejectCount: _state.decodeRejectCount + 1,
+          httpStatus: update.httpStatus,
+          errorMessage: update.errorMessage,
+          connection: mapWifiPhase(update.phase),
+        ),
+      );
+      return;
+    }
+
+    if (update.phase == WifiLinkPhase.disconnected ||
+        update.phase == WifiLinkPhase.disconnecting) {
+      _stopFreshness();
+      _emit(
+        _clearedLive(
+          _state.copyWith(
+            connection: mapWifiPhase(update.phase),
+            endpoint: update.endpoint,
+            protocolCompatible: false,
+            errorMessage: update.errorMessage,
+            httpStatus: update.httpStatus,
+            clearHttpStatus: update.httpStatus == null,
+            monitoringActive: false,
+          ),
+        ),
+      );
+      unawaited(_reconcileMonitoring());
+      return;
     }
 
     var next = _state.copyWith(
-      connection: _mapPhase(update.phase),
-      deviceInfo: update.deviceInfo,
-      radar: update.radar,
-      vitals: update.vitals,
-      deviceStatus: update.deviceStatus,
-      protocolCompatible: update.phase == BleLinkPhase.ready
-          ? true
-          : (update.phase == BleLinkPhase.disconnected ||
-                    update.phase == BleLinkPhase.error
-                ? false
-                : _state.protocolCompatible),
+      connection: mapWifiPhase(update.phase),
+      endpoint: update.endpoint,
+      httpStatus: update.httpStatus,
       errorMessage: update.errorMessage,
-      clearError:
-          update.errorMessage == null && update.phase != BleLinkPhase.error,
+      clearError: update.errorMessage == null,
     );
 
-    final now = _clock.elapsedMilliseconds;
-    if (update.radar != null) {
-      next = next.copyWith(lastRadarValidAtMs: now, radarFresh: true);
-    }
-    if (update.vitals != null) {
-      next = next.copyWith(lastVitalsValidAtMs: now, vitalsFresh: true);
-    }
-    if (update.deviceStatus != null) {
-      next = next.copyWith(lastStatusValidAtMs: now, statusFresh: true);
-    }
-
-    if (update.phase == BleLinkPhase.disconnected ||
-        update.phase == BleLinkPhase.error ||
-        update.phase == BleLinkPhase.disconnecting) {
-      _stopFreshness();
-      next = _clearedLive(
-        next.copyWith(
-          connection: _mapPhase(update.phase),
-          protocolCompatible: false,
-          errorMessage: update.errorMessage,
-        ),
+    final document = update.document;
+    if (document != null && !update.duplicateSequence) {
+      final now = _clock.elapsedMilliseconds;
+      next = next.copyWith(
+        deviceInfo: document.deviceInfo,
+        radar: document.radar,
+        vitals: document.vitals,
+        deviceStatus: document.deviceStatus,
+        protocolCompatible: true,
+        lastRadarValidAtMs: now,
+        radarFresh: true,
+        lastStatusValidAtMs: now,
+        statusFresh: true,
       );
-    } else if (update.phase == BleLinkPhase.ready) {
+      if (document.vitals != null) {
+        next = next.copyWith(lastVitalsValidAtMs: now, vitalsFresh: true);
+      }
       _startFreshness();
     }
 
@@ -236,7 +185,10 @@ final class RescueRepository {
     next = next.copyWith(monitoringActive: monitoring);
     _emit(next);
     unawaited(_reconcileMonitoring());
-    _evaluateDetection(next, fromLiveNotification: !update.fromSnapshot);
+    _evaluateDetection(
+      next,
+      fromLiveNotification: document != null && !update.duplicateSequence,
+    );
   }
 
   Future<void> _reconcileMonitoring() async {
@@ -258,7 +210,7 @@ final class RescueRepository {
     final result = _detection.evaluate(
       monitoringActive: state.monitoringActive,
       connection: state.connection,
-      deviceId: state.selectedDevice?.id,
+      deviceId: WifiTransport.ssid,
       bootIdentifier: state.deviceInfo?.bootIdentifier,
       radarFresh: state.radarFresh,
       radar: state.radar,
@@ -293,10 +245,12 @@ final class RescueRepository {
 
   RescueState _clearedSession({
     required ConnectionPhase connection,
+    required Uri endpoint,
     bool clearError = false,
   }) {
     return _state.copyWith(
       connection: connection,
+      endpoint: endpoint,
       protocolCompatible: false,
       clearDeviceInfo: true,
       clearRadar: true,
@@ -311,6 +265,7 @@ final class RescueRepository {
       decodeRejectCount: 0,
       monitoringActive: false,
       clearError: clearError,
+      clearHttpStatus: true,
     );
   }
 
@@ -369,25 +324,6 @@ final class RescueRepository {
       clearVitals: state.vitals != null && !vitalsFresh,
       clearStatus: state.deviceStatus != null && !statusFresh,
     );
-  }
-
-  ConnectionPhase _mapPhase(BleLinkPhase phase) {
-    switch (phase) {
-      case BleLinkPhase.disconnected:
-        return ConnectionPhase.disconnected;
-      case BleLinkPhase.connecting:
-        return ConnectionPhase.connecting;
-      case BleLinkPhase.validatingGatt:
-        return ConnectionPhase.validatingGatt;
-      case BleLinkPhase.initializingTelemetry:
-        return ConnectionPhase.initializingTelemetry;
-      case BleLinkPhase.ready:
-        return ConnectionPhase.ready;
-      case BleLinkPhase.disconnecting:
-        return ConnectionPhase.disconnecting;
-      case BleLinkPhase.error:
-        return ConnectionPhase.error;
-    }
   }
 
   void _emit(RescueState state) {

@@ -1,18 +1,14 @@
 # Frontend integration contract
 
-Planned API for the separately developed frontend. CP-02 implements
-discovery, explicit connect/cancel/disconnect, and reactive telemetry.
-CP-03 adds `acknowledgeAlarm`, in-memory `getHistory`, detection
-episode state, alarm/acknowledgement, and foreground monitoring (wake
-lock) while the connection is READY. Monitoring starts from READY +
-foreground; there is no extra search/assessment switch.
-`startMonitoring` / `stopMonitoring` remain unused by the diagnostic.
-Assessment is not implemented. The diagnostic uses this repository; it
-is not the production frontend.
+Planned API for the separately developed frontend. CP-03M active
+transport is SoftAP HTTP JSON. The operator joins SSID `ResQsense-01`
+in Android Wi-Fi settings. `RescueRepository.connect` starts 1 Hz GET
+polling. Monitoring starts from READY + foreground.
+`acknowledgeAlarm` and in-memory `getHistory` remain. Assessment is
+not implemented. Diagnostic: `lib/main_wifi_diagnostic.dart`.
 
-Authorized refinements may occur in later checkpoints. Missing
-measurements remain null. No fabricated BPM, SpO2, distance, or
-confidence.
+Missing measurements remain null. No fabricated BPM, SpO2, distance,
+or confidence.
 
 ## Planned repository
 
@@ -20,13 +16,9 @@ confidence.
 abstract class RescueRepository {
   Stream<RescueState> get state;
 
-  Stream<List<RescueDevice>> scanDevices();
+  void setEndpoint(Uri uri);
 
-  Future<void> connect(String deviceId);
-
-  Future<void> startMonitoring();
-
-  Future<void> stopMonitoring();
+  Future<void> connect([Uri? uri]);
 
   Future<void> acknowledgeAlarm();
 
@@ -36,31 +28,32 @@ abstract class RescueRepository {
 }
 ```
 
+BLE `scanDevices` is retired.
+
 ## Planned RescueState fields
 
 - Connection state
-- Connected device
+- Telemetry endpoint / SSID
+- HTTP status and recoverable network/parser errors
 - Monitoring active
 - Radar reading
 - Radar health
 - Optical contact state
 - Vital reading
 - Measurement status
-- Current assessment state
 - Alarm / acknowledgement state
 - Latest detection event and bounded recent history
 - Audio / vibration recoverable output errors
 - Last valid packet time
 - Independent stream freshness
-- Recoverable error information
 
 ## Distinguishable UI states
 
 Connection:
 
 - Disconnected
-- Connecting
-- Connected, awaiting telemetry
+- Connecting (polling until first valid JSON)
+- Ready (validated telemetry received)
 
 Radar (may coexist with optical states):
 
@@ -79,4 +72,4 @@ Optical / vitals:
 There is no manually initiated assessment mode.
 
 Radar and optical states may coexist because both sensors stay
-independently active.
+independently active even though they arrive in one JSON document.

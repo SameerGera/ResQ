@@ -2,8 +2,9 @@
 
 ResQsense is an experimental low-cost search-and-rescue sensing probe.
 Firmware on a SmartElex ESP32-C6 Pico publishes HLK-LD2410D radar and
-MAX30100 optical measurements over BLE GATT. The Flutter Android app
-decodes packets, alerts on possible presence, and records assessments.
+MAX30100 optical measurements over ESP32 Wi-Fi SoftAP JSON. The Flutter
+Android app decodes telemetry, alerts on possible presence, and records
+assessments. BLE GATT is historical (superseded).
 The frontend is developed separately. There is no cloud backend.
 
 ## Authority
@@ -60,8 +61,8 @@ Never fabricate compilation, test, or hardware results.
 
 ## Architecture invariants
 
-- BLE GATT; one phone per ESP32; foreground monitoring; offline-first.
-- One application-level BLE owner. No Bluetooth subscriptions in widgets.
+- SoftAP HTTP JSON; one phone per ESP32; foreground monitoring; offline-first.
+- One application-level Wi-Fi telemetry owner. No HTTP polling in widgets.
 - Independent radar and optical streams. No manual mode switching.
 - No runtime mocks, simulated hardware, dummy firmware, or fabricated
   readings. Decoder test vectors are not live telemetry.

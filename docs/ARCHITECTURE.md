@@ -8,12 +8,10 @@ packet models, and a pure-Dart decoder. Later boxes are planned.
 
 ```text
 Physical sensors
-  -> ESP32 acquisition and validation
-  -> BLE packet encoder
-  -> Flutter BLE discovery               [implemented CP-01]
-  -> Flutter BLE connection service      [implemented CP-02]
-  -> Binary decoder                      [implemented CP-00]
-  -> Sensor repository                   [implemented CP-02 telemetry; CP-03 detection state]
+  -> ESP32 acquisition and aggregation
+  -> SoftAP HTTP JSON /telemetry          [CP-03M active; provisional]
+  -> JSON telemetry decoder              [implemented CP-03M]
+  -> Sensor repository                   [CP-03 detection state; Wi-Fi transport]
   -> Detection engine                    [implemented CP-03]
   -> Alarm and foreground wake lock      [implemented CP-03]
   -> Assessment engine                   [planned]
@@ -22,7 +20,8 @@ Physical sensors
   -> Frontend (separate codebase)
 ```
 
-Binary layouts: `protocol/specification.md`.
+Active contract: `protocol/wifi_json_specification.md` (provisional).
+Historical BLE: `protocol/specification.md` (superseded).
 
 ## Firmware responsibilities (firmware team)
 
@@ -31,7 +30,7 @@ Binary layouts: `protocol/specification.md`.
 - Optical contact detection.
 - Measurement validity and sensor health.
 - Radar and contact episode counters.
-- Explicit BLE serialization (not native C++ struct dumps).
+- Explicit JSON telemetry document (provisional; hardware-owned).
 
 ## Mobile responsibilities (this repository, later checkpoints)
 
@@ -48,13 +47,13 @@ Binary layouts: `protocol/specification.md`.
 
 - Rendering, device selection, monitoring controls.
 - Live sensor visualization and historical event presentation.
-- Must consume backend state; must not own Bluetooth or decode logic.
+- Must consume backend state; must not own HTTP polling or decode logic.
 
 ## Planned dependencies (do not install until the requiring checkpoint)
 
-- `flutter_reactive_ble` (installed CP-01)
-- `permission_handler` (installed CP-01)
-- `device_info_plus` (installed CP-01; runtime Android SDK)
+- `flutter_reactive_ble` (removed CP-03M; historical)
+- `permission_handler` (removed CP-03M)
+- `device_info_plus` (removed CP-03M)
 - `flutter_riverpod` (later)
 - `audioplayers` (installed CP-03)
 - `vibration` (installed CP-03)
@@ -62,12 +61,13 @@ Binary layouts: `protocol/specification.md`.
 - `sqflite` (later)
 
 CP-00 used the Flutter SDK, `flutter_test`, and packages created by
-`flutter create`. CP-01 added the BLE discovery packages above.
+`flutter create`. CP-01 added BLE packages; CP-03M removed them from the
+active application.
 
 ## Invariants
 
-- One application-level BLE owner.
-- No Bluetooth subscriptions inside widgets.
+- One application-level Wi-Fi telemetry owner.
+- No HTTP polling inside widgets.
 - Independent sensor streams.
 - No runtime simulation or fabricated readings.
 - No cloud.
@@ -83,9 +83,10 @@ CP-00 used the Flutter SDK, `flutter_test`, and packages created by
 | Flutter Android project | Implemented (CP-00) |
 | Protocol spec and test vectors | Implemented (CP-00) |
 | Packet models and decoder | Implemented (CP-00) |
-| Android BLE permissions and discovery | Implemented (CP-01); physical discovery PENDING |
-| Live BLE GATT connection and telemetry | Implemented (CP-02); human compile/physical PENDING |
-| Radar detection, alarm, vibration, wake lock | Implemented (CP-03); human analyze/test/build/physical PENDING |
+| Android BLE permissions and discovery | Historical CP-01; superseded by SoftAP join |
+| Live BLE GATT connection and telemetry | Historical CP-02; superseded CP-03M |
+| Radar detection, alarm, vibration, wake lock | Implemented (CP-03); reused by CP-03M |
+| SoftAP HTTP JSON telemetry | Implemented (CP-03M); provisional firmware contract; PENDING verify |
 | Assessment, reliability | Planned (CP-04–CP-05) |
 | SQLite persistence | Planned (CP-06) |
 | Frontend integration | Planned (CP-07) |

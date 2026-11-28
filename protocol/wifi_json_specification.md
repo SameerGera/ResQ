@@ -1,0 +1,92 @@
+# ResQsense Wi-Fi JSON telemetry (PROVISIONAL)
+
+**Status:** Proposed mobile integration contract. **Not confirmed by
+the firmware team.** Field names, path, and address may change.
+
+Supersedes the active use of `protocol/specification.md` (BLE GATT,
+historical).
+
+## Transport (provisional defaults)
+
+- ESP32 SoftAP. Phone joins the AP in Android system Wi-Fi settings.
+- SSID: `ResQsense-01`
+- Base: `http://192.168.4.1`
+- Method: HTTP GET
+- Path: `/telemetry`
+- Interval: 1000 ms
+- Complete JSON document per response (radar + optical + device)
+- No internet, router, or cloud
+- Constants live in `lib/core/protocol/wifi_transport.dart`
+
+Joining the SSID is not proof of telemetry. Readiness requires one
+validated JSON document.
+
+## JSON object (provisional)
+
+Integer enumerations reuse BLE wire values from
+`protocol/specification.md` (historical). Null means unavailable.
+Do not send fabricated zeros for missing measurements.
+
+```json
+{
+  "protocolVersion": 1,
+  "sequence": 42,
+  "uptimeMs": 123456,
+  "bootId": "a1b2c3d4e5f6a7b8",
+  "firmwareMajor": 0,
+  "firmwareMinor": 1,
+  "firmwarePatch": 0,
+  "radar": {
+    "health": 1,
+    "target": 1,
+    "movingDistanceCm": 142,
+    "stationaryDistanceCm": null,
+    "movingEnergy": 84,
+    "stationaryEnergy": null,
+    "detectionEpisode": 7
+  },
+  "optical": {
+    "health": 1,
+    "contact": 2,
+    "status": 3,
+    "heartRateBpm": 72.5,
+    "spo2Percent": 98,
+    "contactEpisode": 3,
+    "acquisitionDurationSeconds": 12
+  }
+}
+```
+
+### Required for a valid document
+
+- `protocolVersion` = 1
+- `sequence` ≥ 0 (monotonic per boot; duplicates are not new observations)
+- `uptimeMs` ≥ 0
+- `bootId` non-empty string
+- `radar` object with `health`, `target`, `detectionEpisode`
+
+### Optional
+
+- `firmwareMajor` / `firmwareMinor` / `firmwarePatch` (ints; omit → unavailable)
+- `optical` object. If present, `health`, `contact`, `status`,
+  `contactEpisode`, `acquisitionDurationSeconds` are required.
+  Measurements may be null.
+- Radar distances and energies may be null independently of target.
+
+### Enumerations (wire integers)
+
+Radar `health` / optical `health`: 0 initializing, 1 ok, 2 error, 3 stale, 255 unknown.
+
+Radar `target`: 0 no target, 1 moving, 2 stationary, 3 both, 255 unknown.
+
+Optical `contact`: 0 none, 1 candidate, 2 confirmed, 255 unknown.
+
+Optical `status`: 0 no contact, 1 candidate, 2 acquiring, 3 valid, 4 poor, 5 error, 255 unknown.
+
+## Open firmware questions
+
+- Confirm SSID, IP, path, method, and poll vs push.
+- Confirm JSON field names and nesting.
+- Confirm sequence width and wrap policy.
+- Confirm whether `optical` may be omitted when the sensor is down.
+- Confirm boot-id format.

@@ -1,7 +1,11 @@
-# ResQsense BLE protocol
+# ResQsense BLE protocol (SUPERSEDED)
 
-Canonical firmware-to-mobile contract. Version 1. Do not independently
-redesign this document. JSON is not a wireless transport.
+**Historical.** Active mobile transport is provisional SoftAP HTTP JSON:
+`protocol/wifi_json_specification.md`. Do not use this BLE GATT contract
+for new application code. Do not rewrite historical decoder tests.
+
+Canonical firmware-to-mobile BLE contract. Version 1. JSON was not a
+BLE wireless transport.
 
 ESP32: BLE peripheral / GATT server. Android: BLE central / GATT client.
 Maximum simultaneous connected clients: 1.

@@ -55,6 +55,18 @@ Physical verification is tracked independently of automated checks.
 - **Automated verification status:** PENDING (human-owned; agent did not run analyze/test/build)
 - **Physical verification status:** PENDING
 
+## CP-03M — SoftAP Wi-Fi JSON transport
+
+- **Objective:** Replace active BLE GATT with ESP32 SoftAP HTTP JSON.
+- **Scope:** Provisional JSON contract, dart:io poller, JSON decoder,
+  repository adaptation, BLE dependency retirement, Wi-Fi diagnostic.
+- **Prerequisite:** CP-03 detection/alarm implementation.
+- **Acceptance:** Validated JSON telemetry drives existing detection
+  without BLE plugins. Firmware contract pending hardware agreement.
+- **Implementation status:** IMPLEMENTED (software). Not verified.
+- **Automated verification status:** PENDING
+- **Physical verification status:** PENDING
+
 ## CP-04 — Optical contact and assessment
 
 - **Objective:** Contact starts assessment; valid optics appear when

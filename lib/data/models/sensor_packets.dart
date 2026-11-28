@@ -198,9 +198,16 @@ final class DeviceInfoPacket {
 
   final PacketHeader header;
   final String bootIdentifier;
-  final int firmwareMajor;
-  final int firmwareMinor;
-  final int firmwarePatch;
+  final int? firmwareMajor;
+  final int? firmwareMinor;
+  final int? firmwarePatch;
 
-  String get firmwareVersion => '$firmwareMajor.$firmwareMinor.$firmwarePatch';
+  String get firmwareVersion {
+    if (firmwareMajor == null ||
+        firmwareMinor == null ||
+        firmwarePatch == null) {
+      return 'unavailable';
+    }
+    return '$firmwareMajor.$firmwareMinor.$firmwarePatch';
+  }
 }

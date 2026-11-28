@@ -166,3 +166,22 @@ does not imply real hardware validation.
 - **Blockers:** None remaining in authorized source correction. Human rebuild required.
 - **Deferred work:** Human analyze, tests, debug APK. Git commit/push not authorized. CP-04 not started.
 - **Final checkpoint status:** PARTIAL (corrective implementation done; automated PENDING; physical PENDING).
+
+## CP-03M — 2026-11-28
+
+- **Checkpoint identifier:** CP-03M
+- **Date:** 2026-11-28
+- **Requested implementation:** Supersede BLE GATT with ESP32 SoftAP HTTP JSON telemetry; reuse detection/alarm/monitoring; retire unused BLE dependencies; provisional firmware contract; no analyze/test/build; no Git write; no CP-04.
+- **Actual implementation:** dart:io 1 Hz GET poller with one in-flight request, timeouts, 16 KiB cap, session generation; strict JSON decoder mapping to existing packet models; RescueRepository consumes validated documents; duplicate sequence does not refresh observations or re-arm alarms; BLE plugin sources and diagnostic removed from the active tree (history retained in Git); compileSdk restored to `flutter.compileSdkVersion`; INTERNET + domain-scoped cleartext for 192.168.4.1; diagnostic `lib/main_wifi_diagnostic.dart`.
+- **Exact files created:** `lib/core/protocol/wifi_transport.dart`, `lib/core/protocol/json_telemetry_decoder.dart`, `lib/services/wifi_telemetry_service.dart`, `lib/main_wifi_diagnostic.dart`, `protocol/wifi_json_specification.md`, `protocol/wifi_test_vectors.json`, `test/protocol/json_telemetry_decoder_test.dart`, `android/app/src/main/res/xml/network_security_config.xml`
+- **Exact files removed (active tree):** `lib/main_ble_diagnostic.dart`, `lib/services/ble_connection_service.dart`, `lib/services/ble_discovery_service.dart`, `lib/services/ble_discovery_matching.dart`, `lib/services/permission_service.dart`, `test/services/ble_discovery_matching_test.dart`
+- **Exact files modified:** `lib/data/repositories/rescue_repository.dart`, `lib/data/models/rescue_state.dart`, `lib/data/models/sensor_packets.dart` (nullable firmware ints), `pubspec.yaml`, `android/app/src/main/AndroidManifest.xml`, `android/app/build.gradle.kts`, `protocol/specification.md` (superseded banner), `AGENTS.md`, docs, README, `context.md`, `contribution-ledger.md`
+- **Existing systems reused:** DetectionEngine, AlarmService, MonitoringService, RadarPacket/VitalPacket/Device* models, freshness windows (2s/3s/3s vs 1 Hz), alarm WAV, audioplayers/vibration/wakelock_plus.
+- **Dependency changes:** Removed `flutter_reactive_ble`, `permission_handler`, `device_info_plus`. Kept audioplayers 6.8.1, vibration 3.2.1, wakelock_plus 1.5.2. No new networking package.
+- **Verification commands:** Agent: `flutter pub get`; `dart format` on changed Dart. Did not run analyze/test/build.
+- **Actual verification outcomes:** Not run. PENDING. Historical BLE APK/analyze evidence preserved; not converted to verified Wi-Fi interoperability.
+- **Physical verification status:** PENDING
+- **Known limitations:** JSON SSID/IP/path/fields provisional. Cleartext allowed only for 192.168.4.1. Alternate diagnostic endpoints may be blocked by Android cleartext policy. Historical BLE decoder files remain unused by the active app.
+- **Blockers:** Firmware contract unconfirmed. Compilation unverified.
+- **Deferred work:** Human pub get/analyze/tests/debug APK; hardware-team JSON agreement; CP-04 not started. Git commit/push not authorized this checkpoint.
+- **Final checkpoint status:** PARTIAL (IMPLEMENTED; automated PENDING; physical PENDING).

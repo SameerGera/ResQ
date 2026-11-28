@@ -1,10 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 
-import '../../services/ble_discovery_service.dart';
-import '../../services/permission_service.dart';
+import '../../core/protocol/wifi_transport.dart';
+import '../../services/wifi_telemetry_service.dart';
 import 'detection_event.dart';
-import 'rescue_device.dart';
 import 'sensor_packets.dart';
 
 enum ConnectionPhase {
@@ -21,8 +19,9 @@ enum ConnectionPhase {
 final class RescueState {
   const RescueState({
     required this.connection,
-    required this.discovery,
-    this.selectedDevice,
+    required this.endpoint,
+    this.ssid = WifiTransport.ssid,
+    this.httpStatus,
     this.protocolCompatible = false,
     this.deviceInfo,
     this.radar,
@@ -45,8 +44,9 @@ final class RescueState {
   });
 
   final ConnectionPhase connection;
-  final DiscoverySnapshot discovery;
-  final RescueDevice? selectedDevice;
+  final Uri endpoint;
+  final String ssid;
+  final int? httpStatus;
   final bool protocolCompatible;
   final DeviceInfoPacket? deviceInfo;
   final RadarPacket? radar;
@@ -78,9 +78,10 @@ final class RescueState {
 
   RescueState copyWith({
     ConnectionPhase? connection,
-    DiscoverySnapshot? discovery,
-    RescueDevice? selectedDevice,
-    bool clearSelected = false,
+    Uri? endpoint,
+    String? ssid,
+    int? httpStatus,
+    bool clearHttpStatus = false,
     bool? protocolCompatible,
     DeviceInfoPacket? deviceInfo,
     bool clearDeviceInfo = false,
@@ -114,10 +115,9 @@ final class RescueState {
   }) {
     return RescueState(
       connection: connection ?? this.connection,
-      discovery: discovery ?? this.discovery,
-      selectedDevice: clearSelected
-          ? null
-          : (selectedDevice ?? this.selectedDevice),
+      endpoint: endpoint ?? this.endpoint,
+      ssid: ssid ?? this.ssid,
+      httpStatus: clearHttpStatus ? null : (httpStatus ?? this.httpStatus),
       protocolCompatible: protocolCompatible ?? this.protocolCompatible,
       deviceInfo: clearDeviceInfo ? null : (deviceInfo ?? this.deviceInfo),
       radar: clearRadar ? null : (radar ?? this.radar),
@@ -151,12 +151,22 @@ final class RescueState {
   }
 }
 
-const RescueState initialRescueState = RescueState(
+final RescueState initialRescueState = RescueState(
   connection: ConnectionPhase.disconnected,
-  discovery: DiscoverySnapshot(
-    phase: DiscoveryPhase.idle,
-    permission: PermissionOutcome.unavailable,
-    bleStatus: BleStatus.unknown,
-    candidates: [],
-  ),
+  endpoint: WifiTransport.defaultUri,
 );
+
+ConnectionPhase mapWifiPhase(WifiLinkPhase phase) {
+  switch (phase) {
+    case WifiLinkPhase.disconnected:
+      return ConnectionPhase.disconnected;
+    case WifiLinkPhase.connecting:
+      return ConnectionPhase.connecting;
+    case WifiLinkPhase.ready:
+      return ConnectionPhase.ready;
+    case WifiLinkPhase.disconnecting:
+      return ConnectionPhase.disconnecting;
+    case WifiLinkPhase.error:
+      return ConnectionPhase.error;
+  }
+}

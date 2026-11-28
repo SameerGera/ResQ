@@ -1,0 +1,68 @@
+{
+  "valid_moving_and_vitals": {
+    "protocolVersion": 1,
+    "sequence": 42,
+    "uptimeMs": 123456,
+    "bootId": "boot-a",
+    "firmwareMajor": 0,
+    "firmwareMinor": 1,
+    "firmwarePatch": 0,
+    "radar": {
+      "health": 1,
+      "target": 1,
+      "movingDistanceCm": 142,
+      "stationaryDistanceCm": null,
+      "movingEnergy": 84,
+      "stationaryEnergy": null,
+      "detectionEpisode": 7
+    },
+    "optical": {
+      "health": 1,
+      "contact": 2,
+      "status": 3,
+      "heartRateBpm": 72.5,
+      "spo2Percent": 98,
+      "contactEpisode": 3,
+      "acquisitionDurationSeconds": 12
+    }
+  },
+  "valid_radar_optical_error": {
+    "protocolVersion": 1,
+    "sequence": 43,
+    "uptimeMs": 124000,
+    "bootId": "boot-a",
+    "radar": {
+      "health": 1,
+      "target": 2,
+      "movingDistanceCm": null,
+      "stationaryDistanceCm": 80,
+      "movingEnergy": null,
+      "stationaryEnergy": 40,
+      "detectionEpisode": 7
+    },
+    "optical": {
+      "health": 2,
+      "contact": 0,
+      "status": 5,
+      "heartRateBpm": null,
+      "spo2Percent": null,
+      "contactEpisode": 0,
+      "acquisitionDurationSeconds": 0
+    }
+  },
+  "valid_radar_only": {
+    "protocolVersion": 1,
+    "sequence": 44,
+    "uptimeMs": 125000,
+    "bootId": "boot-a",
+    "radar": {
+      "health": 1,
+      "target": 0,
+      "movingDistanceCm": null,
+      "stationaryDistanceCm": null,
+      "movingEnergy": null,
+      "stationaryEnergy": null,
+      "detectionEpisode": 7
+    }
+  }
+}
