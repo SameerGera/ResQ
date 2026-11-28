@@ -77,6 +77,18 @@ Never fabricate compilation, test, or hardware results.
 4. Latest relevant `contribution-ledger.md` entry
 5. Only source files required to resume
 
+## Backend lock
+
+Frontend work may read public backend interfaces. All integration and
+adaptation must stay in the frontend. The lock protects transport,
+protocol validation, domain services, sensor and state models, the
+repository, storage, security, backend configuration and dependencies,
+existing backend tests, and the Wi-Fi diagnostic. Preserve pre-existing
+changes. Record limitations and defects without editing protected files.
+Backend edits require a separate, explicitly authorized backend
+optimization or defect-remediation checkpoint. Use a targeted read-only
+Git diff inspection to confirm the frontend checkpoint respects the lock.
+
 Confirm on-disk state. Do not restart completed checkpoints.
 
 ## context.md

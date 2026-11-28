@@ -316,3 +316,85 @@ flutter test test/core/reliability_test.dart test/core/alarm_service_test.dart t
   production limits, deadlines and recovery are unchanged.
 - **Verification:** PENDING. Human command:
   `flutter test test/core/wifi_telemetry_service_test.dart --plain-name "oversized and unfinished bodies preserve unavailable telemetry"`.
+
+## CP-07A - 2026-11-28
+
+- **Status:** Frontend integrated at source. Human reports successful
+  pre-integration application compilation. Final SEC-QA test suite,
+  production and diagnostic APKs, and device acceptance are PENDING.
+- **Frontend files:** `lib/main.dart`, `lib/frontend/`, and
+  `test/frontend_presentation_test.dart`. The supplied `resqFrontend/`
+  project is preserved. The old counter widget remains available to its
+  existing smoke test and is outside the production entry path.
+- **Functional changes:** One app-level repository with lifecycle and
+  subscription disposal. Devices and Overview offer real telemetry
+  connect/disconnect controls through the approved endpoint. The operator
+  joins SoftAP in Android settings. Network recovery, radar presence and
+  distances, alarm acknowledgement and output errors, independent optical
+  contact and live readings, and historical readings are backed by state.
+  History pages use both repository history reads and show storage errors.
+- **UI adaptations:** Preserved the supplied theme, five navigation tabs,
+  card hierarchy, app-info route, and incoming metric animations.
+  Replaced BLE controls and icons with Wi-Fi guidance and actions. Added
+  labeled historical readings and access to older history. Removed the
+  scan pulse and the implied completion of preceding assessment steps.
+- **Contract limitations:** The backend exposes no battery, RSSI, optical
+  trend, actual audio playback status, persisted alarm acknowledgement
+  time, or per-record history provenance after fallback. See
+  `docs/FRONTEND_CONTRACT.md`. No backend defect was established or fixed.
+- **Governance:** Permanent backend lock added to `AGENTS.md` and
+  `.cursor/skills/resqsense-checkpoint/SKILL.md`. Scoped read-only Git
+  diff showed zero changes to protected backend paths. Main has unstaged
+  frontend/governance changes and the pre-existing untracked import.
+  No staging, commit, or push. CP-07B remains deferred.
+- **Verification:** Formatted new/changed Dart files and checked direct
+  imports and call sites at source. Authored presentation regressions
+  for stale and historical vitals and independent optical operation.
+  Execution remains human-owned.
+
+```powershell
+flutter test test/frontend_presentation_test.dart
+flutter build apk --debug -t lib/main.dart
+flutter build apk --debug -t lib/main_wifi_diagnostic.dart
+```
+
+## CP-07B - 2026-11-29
+
+- **Evidence:** Human confirmed CP-07A installed and launched. CP-07B
+  implementation is source-checked. Builds, tests and screenshot comparison
+  are PENDING.
+- **Visual references:** `resqFrontend/stitch_resqsense_ui_ux_design_system/`
+  supplied `resqsense_design_system.md` and nine `code.html` exports.
+  Overview connected, disconnected and alert, Live, Assess valid and
+  acquiring/poor signal, Devices, and History timeline and empty were used.
+  The export did not contain separate screenshots, font files or image assets.
+- **Files:** `lib/frontend/resqsense_app.dart`, seven active screens including
+  shell and App Info, `theme/stitch_theme.dart`, and shared
+  `widgets/stitch_instruments.dart` and `widgets/stitch_radar.dart`.
+  No entry-point or dependency changes.
+- **Design:** Translated the dark Tailwind palette, typography metrics,
+  spacing, surface treatments, navigation, and inline SVG radar geometry
+  to Flutter. The 2.4 s pulse runs only while the visible radar monitors
+  and honors reduced motion. The screen shares the 150 ms control and
+  220 ms alert timing. Dark is the default. Light and Auto remain available.
+- **Functional constraints:** Preserved one repository, connection and
+  lifecycle actions, alarm acknowledgement, independent live and historical
+  readouts, device details, paged history and reload, and settings. Added
+  the Stitch All/Radar/Optical filter over loaded history. The app displays
+  the backend SSID and HTTP endpoint. Disconnect replaces the mock Pause
+  control. Radar rings have no bearing or calibrated scale. Actual signal
+  grade and persisted per-event acknowledgement are unavailable. Local
+  platform sans and monospace fonts and stock Material icons substitute
+  for the CDN-only fonts and Material Symbols.
+- **Backend lock:** Zero checkpoint-introduced modifications. Protected
+  tracked paths were clean at checkpoint entry and in the final scoped
+  diff. The pre-existing untracked frontend test was preserved. The
+  transient checkpoint-entry hash file did not persist across shells.
+  Original exports and reference project were untouched. No Git mutations.
+- **Human verification:** Build the production entry, capture all supplied
+  states on device, compare them with the HTML references, and check
+  large text, Light/Auto settings, reduced motion, and CP-07A controls.
+
+```powershell
+flutter build apk --debug -t lib/main.dart
+```

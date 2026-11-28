@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const MyApp());
-}
+import 'frontend/resqsense_app.dart';
 
+Future<void> main() => runResQsense();
+
+// Kept for the existing counter smoke test. The production entry uses ResQsense.
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 

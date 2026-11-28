@@ -111,19 +111,28 @@ Physical verification is tracked independently of automated checks.
   contract. Firmware rate enforcement and current dependency advisories remain
   PENDING. See `docs/SECURITY.md` for the human verification procedure.
 
-## CP-07 - Frontend integration
+## CP-07A - Frontend integration
 
 - **Objective:** Separate frontend consumes real backend state.
-- **Scope:** Planned `RescueRepository` contract; no duplicated BLE or
-  sensor logic in widgets.
+- **Scope:** Supplied visual foundation adapted to the current Wi-Fi
+  `RescueRepository` contract. Production `lib/main.dart` and independent
+  `lib/main_wifi_diagnostic.dart`. Backend lock applies.
 - **Prerequisite:** CP-06 persistence.
 - **Acceptance:** Existing frontend consumes real backend state without
   duplicating sensor or Bluetooth logic.
-- **Implementation status:** PENDING
+- **Implementation status:** Implemented in source. Human confirmed install and launch.
 - **Automated verification status:** PENDING
 - **Physical verification status:** PENDING
 
-## CP-08 — Physical validation
+## CP-07B - Stitch frontend implementation
+
+- **Scope:** Native Flutter translation of nine Stitch HTML exports across
+  Overview, Live, Assess, Devices, and History. Backend lock applies.
+- **Implementation status:** Implemented at source.
+- **Visual and device verification:** PENDING screenshot comparison and
+  physical device checks on the updated presentation.
+
+## CP-08 - Physical validation
 
 - **Objective:** Documented real-hardware outcomes and limitations.
 - **Scope:** Validation matrix on OnePlus 13R and actual ESP32.

@@ -1,6 +1,6 @@
 # Frontend integration contract
 
-Planned API for the separately developed frontend. CP-03M active
+API consumed by the production frontend in `lib/frontend/`. CP-03M active
 transport is SoftAP HTTP JSON. The operator joins SSID `ResQsense-01`
 in Android Wi-Fi settings. `RescueRepository.connect` starts 1 Hz GET
 polling in the foreground through one application-owned client.
@@ -8,16 +8,21 @@ Set/connect accepts the provisional `http://192.168.4.1/telemetry`
 endpoint. Recovering stays scheduled only while in the foreground.
 `acknowledgeAlarm` and in-memory `getHistory` remain. CP-04 adds
 automatic optical assessment from firmware contact/measurement
-status. Diagnostic: `lib/main_wifi_diagnostic.dart`.
+status. Production: `lib/main.dart`. Diagnostic: `lib/main_wifi_diagnostic.dart`.
 
 Missing measurements remain null. No fabricated BPM, SpO2, distance,
 or confidence.
 
-## Planned repository
+## Repository
 
 ```dart
 abstract class RescueRepository {
+  RescueState get current;
   Stream<RescueState> get state;
+
+  void start();
+  void setForeground(bool foreground);
+  Future<void> dispose();
 
   void setEndpoint(Uri uri);
 
@@ -29,9 +34,9 @@ abstract class RescueRepository {
 
   List<DetectionEvent> getHistory();
 
-  Future<List<DetectionEvent>> loadDetectionHistory({int limit, int offset});
+  Future<List<DetectionEvent>> loadDetectionHistory({int limit = 20, int offset = 0});
 
-  Future<List<AssessmentRecord>> loadAssessmentHistory({int limit, int offset});
+  Future<List<AssessmentRecord>> loadAssessmentHistory({int limit = 20, int offset = 0});
 }
 ```
 
@@ -42,7 +47,7 @@ record ID. Use `limit` from 0 to 100 and a nonnegative `offset`.
 `AssessmentCompletion.interrupted` describes an episode without an
 observed, continuous contact end. Restored assessments are historical.
 
-## Planned RescueState fields
+## RescueState fields
 
 - Connection state
 - Telemetry endpoint / SSID
@@ -92,3 +97,19 @@ There is no manually initiated assessment mode.
 
 Radar and optical states may coexist because both sensors stay
 independently active even though they arrive in one JSON document.
+
+## CP-07A frontend mapping
+
+- One app-owned repository handles lifecycle, connection and acknowledgement.
+  Android system settings handle joining the probe Wi-Fi. The UI presents
+  the approved endpoint from repository state and offers no scan or manual
+  assessment modes.
+- The History tab uses both paged repository reads and presents detection and
+  assessment records independently. The backend can fall back to in-memory
+  results after a storage read error and exposes no per-record provenance.
+  The UI displays the storage error and labels rows as recorded history.
+- Battery, RSSI, measured signal quality and optical trend samples are
+  unavailable from the current contract. The UI can show the reported
+  poor-signal state. Alarm state reflects acknowledgement, and output errors
+  are separate. Actual audio playback state and acknowledgement timestamps
+  for saved detections are unavailable.

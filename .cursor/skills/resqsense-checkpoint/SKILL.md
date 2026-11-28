@@ -51,6 +51,16 @@ Provide exact human verification commands at checkpoint end.
    Stage explicit paths. No force-push or history rewrite.
 10. STOP. Do not start the next checkpoint.
 
+## Backend lock
+
+The permanent backend lock applies to all frontend checkpoints. Read
+public backend contracts and adapt only the frontend. Protect backend
+source, public contracts, security, storage, dependencies, configuration,
+existing backend tests, and the Wi-Fi diagnostic. Preserve pre-existing
+edits, document backend limitations and defects, and confirm the lock via
+a targeted read-only Git diff. Backend edits require a separate,
+explicitly authorized backend optimization or defect-remediation checkpoint.
+
 ## Failure handling
 
 - Unknown cause: bounded diagnostic before editing.

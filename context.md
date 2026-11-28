@@ -1,5 +1,30 @@
 # ResQsense - Active Execution Context
 
+## CP-07B
+
+- Implemented at source. The human confirmed CP-07A installed and launched.
+  The CP-07B APK and on-device screenshot comparison are PENDING.
+- The five production destinations use the supplied Stitch tokens and nine
+  HTML variants. The original exports and reference project were preserved.
+- No protected backend changes appeared in the checkpoint-entry or final Git
+  status. The scoped final diff was empty. The transient entry hash file was
+  unavailable from a subsequent shell.
+- Missing bundled fonts use offline platform fallbacks. Probe details use
+  the actual SSID and HTTP endpoint. Disconnect is shown in place of Pause
+  because it is the existing supported action.
+
+## CP-07A
+
+- Implemented at source. Human reports successful application compilation
+  before integration. Final SEC-QA test-suite and CP-07A runtime results
+  remain PENDING.
+- Production `lib/main.dart` now uses the supplied design in `lib/frontend/`
+  with one app-owned repository. `lib/main_wifi_diagnostic.dart` is independent.
+- Frontend limitations are documented in `docs/FRONTEND_CONTRACT.md`.
+  Backend files, diagnostic, dependencies, configuration and existing tests
+  remain frozen. Backend lock persisted in AGENTS.md and checkpoint instructions.
+- CP-07A human verification commands remain in the contribution ledger.
+
 ## SEC-QA-03
 
 - Human `flutter test` reported 95 passed and 1 failed in approximately
@@ -27,8 +52,8 @@
 
 - Status: source corrections and targeted regression cases implemented.
   Analysis, tests, debug APK and physical probe acceptance are PENDING.
-- Source confirms active CP-03M SoftAP transport, CP-04 optical assessment,
-  CP-05 recovery and CP-06 SQLite. Production frontend integration is deferred.
+- At SEC-QA-01 the active backend included CP-03M SoftAP transport, CP-04
+  optical assessment, CP-05 recovery and CP-06 SQLite.
 - Active diagnostic: `lib/main_wifi_diagnostic.dart`.
 - Findings and regression scope: `contribution-ledger.md` (SEC-QA-01).
   Exact commands and device procedure: `docs/SECURITY.md`.
@@ -36,7 +61,8 @@
 ## Pending and blocked
 
 - Preserve prior Android build failures, including the obsolete BLE-entry
-  failure. Successful current Android compilation is unestablished.
+  failure. Human reports a successful pre-integration build. The CP-07A
+  production and diagnostic builds are PENDING.
 - Provisional firmware JSON and sensor acquisition semantics need confirmation.
   Telemetry authentication is BLOCKED on a firmware agreement and provisioning.
   Cross-process anti-replay, firmware rate limiting and advisory review are pending.
@@ -50,4 +76,4 @@
   No upstream configured. Authorized fetch and push URLs matched.
 - Checkpoint changes are unstaged. The pre-existing Android Kotlin cache was
   excluded through its ignore rule. No Git staging, commit or push.
-- STOP at human verification. CP-07 remains unauthorized.
+- STOP at human verification. CP-07B remains unauthorized.
