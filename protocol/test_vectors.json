@@ -1,0 +1,236 @@
+{
+  "note": "Deterministic decoder unit-test inputs only. Never expose as live application readings.",
+  "canonical": {
+    "radar": {
+      "characteristic": "radar",
+      "hex": "01 01 01 00 E8 03 00 00 01 01 8E 00 FF FF 54 00 01 00 00 00",
+      "expected": {
+        "protocolVersion": 1,
+        "packetType": 1,
+        "sequenceNumber": 1,
+        "uptimeMs": 1000,
+        "health": "ok",
+        "target": "moving",
+        "movingDistanceCm": 142,
+        "stationaryDistanceCm": null,
+        "movingEnergy": 84,
+        "stationaryEnergy": 0,
+        "detectionEpisode": 1,
+        "presence": "detected"
+      }
+    },
+    "vital": {
+      "characteristic": "vital",
+      "hex": "01 02 01 00 58 1B 00 00 03 02 34 03 61 03 01 00 00 00 06 00",
+      "expected": {
+        "protocolVersion": 1,
+        "packetType": 2,
+        "sequenceNumber": 1,
+        "uptimeMs": 7000,
+        "status": "valid",
+        "contact": "confirmed",
+        "heartRateBpm": 82.0,
+        "spo2Percent": 97,
+        "heartRateValid": true,
+        "spo2Valid": true,
+        "contactEpisode": 1,
+        "acquisitionDurationSeconds": 6
+      }
+    },
+    "deviceStatus": {
+      "characteristic": "deviceStatus",
+      "hex": "01 03 01 00 E8 03 00 00 01 02 03 04 05 06 07 08 01 01 00 00",
+      "expected": {
+        "protocolVersion": 1,
+        "packetType": 3,
+        "sequenceNumber": 1,
+        "uptimeMs": 1000,
+        "bootIdentifier": "0102030405060708",
+        "radarHealth": "ok",
+        "opticalHealth": "ok"
+      }
+    },
+    "deviceInfo": {
+      "characteristic": "deviceInfo",
+      "hex": "01 04 00 00 00 00 00 00 01 02 03 04 05 06 07 08 01 00 00 00",
+      "expected": {
+        "protocolVersion": 1,
+        "packetType": 4,
+        "sequenceNumber": 0,
+        "uptimeMs": 0,
+        "bootIdentifier": "0102030405060708",
+        "firmwareMajor": 1,
+        "firmwareMinor": 0,
+        "firmwarePatch": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "incorrect_length_short",
+      "characteristic": "radar",
+      "hex": "01 01 01 00 E8 03 00 00 01 01 8E 00 FF FF 54 00 01 00 00",
+      "error": "invalidLength"
+    },
+    {
+      "id": "incorrect_length_long",
+      "characteristic": "radar",
+      "hex": "01 01 01 00 E8 03 00 00 01 01 8E 00 FF FF 54 00 01 00 00 00 00",
+      "error": "invalidLength"
+    },
+    {
+      "id": "unsupported_protocol_version",
+      "characteristic": "radar",
+      "hex": "02 01 01 00 E8 03 00 00 01 01 8E 00 FF FF 54 00 01 00 00 00",
+      "error": "unsupportedProtocolVersion"
+    },
+    {
+      "id": "packet_type_mismatch",
+      "characteristic": "radar",
+      "hex": "01 02 01 00 58 1B 00 00 03 02 34 03 61 03 01 00 00 00 06 00",
+      "error": "packetTypeMismatch"
+    },
+    {
+      "id": "unsupported_enum_target",
+      "characteristic": "radar",
+      "hex": "01 01 01 00 E8 03 00 00 01 04 8E 00 FF FF 54 00 01 00 00 00",
+      "error": "unsupportedEnumValue"
+    },
+    {
+      "id": "valid_unavailable_sentinels",
+      "characteristic": "radar",
+      "hex": "01 01 02 00 E8 03 00 00 01 00 FF FF FF FF FF FF 00 00 00 00",
+      "expected": {
+        "protocolVersion": 1,
+        "packetType": 1,
+        "sequenceNumber": 2,
+        "uptimeMs": 1000,
+        "health": "ok",
+        "target": "noTarget",
+        "movingDistanceCm": null,
+        "stationaryDistanceCm": null,
+        "movingEnergy": null,
+        "stationaryEnergy": null,
+        "detectionEpisode": 0,
+        "presence": "notDetected"
+      }
+    },
+    {
+      "id": "invalid_energy_range",
+      "characteristic": "radar",
+      "hex": "01 01 01 00 E8 03 00 00 01 01 8E 00 FF FF 65 00 01 00 00 00",
+      "error": "invalidEnergyRange"
+    },
+    {
+      "id": "invalid_spo2_range",
+      "characteristic": "vital",
+      "hex": "01 02 01 00 58 1B 00 00 03 02 34 03 65 03 01 00 00 00 06 00",
+      "error": "invalidSpo2Range"
+    },
+    {
+      "id": "valid_heart_rate_without_spo2",
+      "characteristic": "vital",
+      "hex": "01 02 01 00 58 1B 00 00 03 02 34 03 FF 01 01 00 00 00 06 00",
+      "expected": {
+        "protocolVersion": 1,
+        "packetType": 2,
+        "sequenceNumber": 1,
+        "uptimeMs": 7000,
+        "status": "valid",
+        "contact": "confirmed",
+        "heartRateBpm": 82.0,
+        "spo2Percent": null,
+        "heartRateValid": true,
+        "spo2Valid": false,
+        "contactEpisode": 1,
+        "acquisitionDurationSeconds": 6
+      }
+    },
+    {
+      "id": "contradictory_validity_flags",
+      "characteristic": "vital",
+      "hex": "01 02 01 00 58 1B 00 00 03 02 34 03 61 00 01 00 00 00 06 00",
+      "error": "contradictoryValidityFlags"
+    },
+    {
+      "id": "contradictory_contact_status",
+      "characteristic": "vital",
+      "hex": "01 02 01 00 58 1B 00 00 03 00 34 03 61 03 01 00 00 00 06 00",
+      "error": "contradictoryContactStatus"
+    },
+    {
+      "id": "unhealthy_radar_contradictory_target",
+      "characteristic": "radar",
+      "hex": "01 01 01 00 E8 03 00 00 02 01 FF FF FF FF FF FF 01 00 00 00",
+      "error": "unhealthyRadarInconsistent"
+    },
+    {
+      "id": "nonzero_reserved_device_status",
+      "characteristic": "deviceStatus",
+      "hex": "01 03 01 00 E8 03 00 00 01 02 03 04 05 06 07 08 01 01 01 00",
+      "error": "reservedFieldNonZero"
+    },
+    {
+      "id": "invalid_static_device_info_header",
+      "characteristic": "deviceInfo",
+      "hex": "01 04 01 00 00 00 00 00 01 02 03 04 05 06 07 08 01 00 00 00",
+      "error": "invalidDeviceInfoHeader"
+    },
+    {
+      "id": "maximum_unsigned_counters_radar",
+      "characteristic": "radar",
+      "hex": "01 01 FF FF FF FF FF FF 01 01 8E 00 FF FF 54 00 FF FF FF FF",
+      "expected": {
+        "protocolVersion": 1,
+        "packetType": 1,
+        "sequenceNumber": 65535,
+        "uptimeMs": 4294967295,
+        "health": "ok",
+        "target": "moving",
+        "movingDistanceCm": 142,
+        "stationaryDistanceCm": null,
+        "movingEnergy": 84,
+        "stationaryEnergy": 0,
+        "detectionEpisode": 4294967295,
+        "presence": "detected"
+      }
+    },
+    {
+      "id": "invalid_acquisition_duration_absent_contact",
+      "characteristic": "vital",
+      "hex": "01 02 01 00 58 1B 00 00 00 00 FF FF FF 00 00 00 00 00 06 00",
+      "error": "invalidAcquisitionDuration"
+    },
+    {
+      "id": "unhealthy_radar_consistent_unavailable",
+      "characteristic": "radar",
+      "hex": "01 01 01 00 E8 03 00 00 02 FF FF FF FF FF FF FF 01 00 00 00",
+      "expected": {
+        "protocolVersion": 1,
+        "packetType": 1,
+        "sequenceNumber": 1,
+        "uptimeMs": 1000,
+        "health": "error",
+        "target": "unknown",
+        "movingDistanceCm": null,
+        "stationaryDistanceCm": null,
+        "movingEnergy": null,
+        "stationaryEnergy": null,
+        "detectionEpisode": 1,
+        "presence": "unavailable"
+      }
+    },
+    {
+      "id": "nonzero_reserved_validity_bits",
+      "characteristic": "vital",
+      "hex": "01 02 01 00 58 1B 00 00 03 02 34 03 61 07 01 00 00 00 06 00",
+      "error": "reservedFieldNonZero"
+    },
+    {
+      "id": "invalid_byte_value",
+      "characteristic": "radar",
+      "bytes": [1, 1, 1, 0, 232, 3, 0, 0, 1, 1, 142, 0, 255, 255, 84, 0, 1, 0, 0, 256],
+      "error": "invalidByteValue"
+    }
+  ]
+}

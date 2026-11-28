@@ -1,0 +1,112 @@
+# Implementation plan
+
+Gated checkpoints. Do not start a checkpoint until a human prompt
+authorizes it. Install dependencies only in the checkpoint that requires
+them.
+
+Status values: PENDING, IN PROGRESS, VERIFIED COMPLETE, PARTIAL, BLOCKED.
+
+Physical verification is tracked independently of automated checks.
+
+## CP-00 — Project intelligence and decoder
+
+- **Objective:** Foundation so later sessions need not rediscover
+  architecture or the BLE contract.
+- **Scope:** Flutter Android project, AGENTS.md, checkpoint skill,
+  canonical docs, protocol specification, test vectors, immutable
+  packet models, strict decoder, targeted decoder tests.
+- **Prerequisite:** Empty or existing dedicated ResQsense workspace;
+  Flutter SDK available.
+- **Acceptance:** Documents and skill exist; decoder validates the
+  canonical vectors and listed invalid cases; no live BLE.
+- **Implementation status:** VERIFIED COMPLETE
+- **Automated verification status:** VERIFIED COMPLETE (`flutter analyze` on protocol/models/tests: no issues; `flutter test test/protocol/packet_decoder_test.dart`: 23 passed, 0 failed)
+- **Physical verification status:** PENDING (not in scope)
+
+## CP-01 — Android BLE permissions and discovery
+
+- **Objective:** Discover the physical ESP32 from the phone.
+- **Scope:** Android BLE permissions and real device scan.
+- **Prerequisite:** CP-00 VERIFIED COMPLETE (automated).
+- **Acceptance:** OnePlus 13R discovers the physical ESP32.
+- **Implementation status:** PENDING
+- **Automated verification status:** PENDING
+- **Physical verification status:** PENDING
+
+## CP-02 — Connection, GATT, subscriptions
+
+- **Objective:** Real hardware packets reach the decoder.
+- **Scope:** BLE connection, GATT validation, notify subscriptions.
+- **Prerequisite:** CP-01 physical discovery accepted.
+- **Acceptance:** Actual hardware packets reach the decoder.
+- **Implementation status:** PENDING
+- **Automated verification status:** PENDING
+- **Physical verification status:** PENDING
+
+## CP-03 — Radar detection and alarm
+
+- **Objective:** Presence produces a non-duplicated audible alert.
+- **Scope:** Radar detection, alarm, vibration, acknowledgement,
+  foreground wake lock.
+- **Prerequisite:** CP-02 packets reaching decoder.
+- **Acceptance:** Real radar detection triggers audible alert without
+  duplicate alarm restarts.
+- **Implementation status:** PENDING
+- **Automated verification status:** PENDING
+- **Physical verification status:** PENDING
+
+## CP-04 — Optical contact and assessment
+
+- **Objective:** Contact starts assessment; valid optics appear when
+  available.
+- **Scope:** Automatic optical contact and assessment lifecycle.
+- **Prerequisite:** CP-03 alarm path.
+- **Acceptance:** Actual contact initiates assessment and valid optical
+  readings appear when available.
+- **Implementation status:** PENDING
+- **Automated verification status:** PENDING
+- **Physical verification status:** PENDING
+
+## CP-05 — Connection and sensor reliability
+
+- **Objective:** Recover from drop, stale data, reboot, and errors.
+- **Scope:** Reconnect, stale telemetry, reboot recovery, sequence
+  handling, independent sensor errors.
+- **Prerequisite:** CP-04 assessment lifecycle.
+- **Acceptance:** Reconnect, stale telemetry, reboot recovery, sequence
+  handling, and independent sensor errors behave as specified.
+- **Implementation status:** PENDING
+- **Automated verification status:** PENDING
+- **Physical verification status:** PENDING
+
+## CP-06 — SQLite persistence
+
+- **Objective:** History survives process death.
+- **Scope:** Local SQLite event records.
+- **Prerequisite:** CP-05 reliability.
+- **Acceptance:** Recorded events survive application restart.
+- **Implementation status:** PENDING
+- **Automated verification status:** PENDING
+- **Physical verification status:** PENDING
+
+## CP-07 — Frontend integration
+
+- **Objective:** Separate frontend consumes real backend state.
+- **Scope:** Planned `RescueRepository` contract; no duplicated BLE or
+  sensor logic in widgets.
+- **Prerequisite:** CP-06 persistence.
+- **Acceptance:** Existing frontend consumes real backend state without
+  duplicating sensor or Bluetooth logic.
+- **Implementation status:** PENDING
+- **Automated verification status:** PENDING
+- **Physical verification status:** PENDING
+
+## CP-08 — Physical validation
+
+- **Objective:** Documented real-hardware outcomes and limitations.
+- **Scope:** Validation matrix on OnePlus 13R and actual ESP32.
+- **Prerequisite:** CP-07 integration.
+- **Acceptance:** Documented real-hardware test outcomes and limitations.
+- **Implementation status:** PENDING
+- **Automated verification status:** PENDING
+- **Physical verification status:** PENDING

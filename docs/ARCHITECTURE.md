@@ -1,0 +1,86 @@
+# ResQsense architecture
+
+This document describes the **selected** architecture. CP-00 implements
+only the Flutter project foundation, protocol constants, immutable
+packet models, and a pure-Dart decoder. Later boxes are planned.
+
+## Data pipeline
+
+```text
+Physical sensors
+  -> ESP32 acquisition and validation
+  -> BLE packet encoder
+  -> Flutter BLE connection service      [planned]
+  -> Binary decoder                      [implemented CP-00]
+  -> Sensor repository                   [planned]
+  -> Detection and assessment engines    [planned]
+  -> Alarm and persistence services      [planned]
+  -> Riverpod reactive state             [planned]
+  -> Frontend (separate codebase)
+```
+
+Binary layouts: `protocol/specification.md`.
+
+## Firmware responsibilities (firmware team)
+
+- Radar UART acquisition (HLK-LD2410D).
+- MAX30100 I2C acquisition.
+- Optical contact detection.
+- Measurement validity and sensor health.
+- Radar and contact episode counters.
+- Explicit BLE serialization (not native C++ struct dumps).
+
+## Mobile responsibilities (this repository, later checkpoints)
+
+- Discovery and connection lifecycle.
+- Packet validation and decoding (decoder: CP-00).
+- Stream freshness.
+- Detection episode management and audible alerts.
+- Automatic assessment lifecycle.
+- Reconnection.
+- Local history.
+- Reactive frontend state.
+
+## Frontend responsibilities (separate)
+
+- Rendering, device selection, monitoring controls.
+- Live sensor visualization and historical event presentation.
+- Must consume backend state; must not own Bluetooth or decode logic.
+
+## Planned dependencies (do not install until the requiring checkpoint)
+
+- `flutter_reactive_ble`
+- `flutter_riverpod`
+- `permission_handler`
+- `audioplayers`
+- `vibration`
+- `wakelock_plus`
+- `sqflite`
+
+CP-00 uses only the Flutter SDK, `flutter_test`, and packages created
+by `flutter create` (`material_ui`, `cupertino_icons`, `flutter_lints`).
+
+## Invariants
+
+- One application-level BLE owner.
+- No Bluetooth subscriptions inside widgets.
+- Independent sensor streams.
+- No runtime simulation or fabricated readings.
+- No cloud.
+- No native Kotlin backend.
+- No AI dependencies.
+- No manual assessment switching.
+- Missing readings are null, not fabricated zero values.
+
+## Implemented vs planned
+
+| Area | Status |
+| --- | --- |
+| Flutter Android project | Implemented (CP-00) |
+| Protocol spec and test vectors | Implemented (CP-00) |
+| Packet models and decoder | Implemented (CP-00) |
+| Live BLE / GATT | Planned (CP-01, CP-02) |
+| Alarm, assessment, reliability | Planned (CP-03–CP-05) |
+| SQLite persistence | Planned (CP-06) |
+| Frontend integration | Planned (CP-07) |
+| Physical validation | Planned (CP-08) |
