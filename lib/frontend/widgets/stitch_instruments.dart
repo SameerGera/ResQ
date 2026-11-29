@@ -11,7 +11,7 @@ class InstrumentPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = [if (notice != null) notice!, ...children];
+    final content = [?notice, ...children];
     return ListView(
       primary: false,
       padding: const EdgeInsets.symmetric(
@@ -377,8 +377,9 @@ String opticalStatus(RescueState state) {
 }
 
 Color opticalColor(RescueState state, StitchColors c) {
-  if (state.opticalContactState == OpticalContactState.sensorError)
+  if (state.opticalContactState == OpticalContactState.sensorError) {
     return c.error;
+  }
   if (state.opticalStreamFreshness == StreamFreshness.stale) return c.caution;
   return switch (state.opticalContactState) {
     OpticalContactState.validMeasurement => c.primary,

@@ -58,6 +58,7 @@ final class DetectionEngine {
         alarmStatus: alarmStatus,
       );
     }
+    final generic = packet.target == TargetState.unknown;
     final event = DetectionEvent(
       id: '${boot.$1}|${boot.$2}|${packet.detectionEpisode}',
       deviceId: boot.$1,
@@ -65,10 +66,12 @@ final class DetectionEngine {
       episode: packet.detectionEpisode,
       observedAt: now ?? DateTime.now(),
       target: packet.target,
-      movingDistanceCm: packet.movingDistanceCm,
-      stationaryDistanceCm: packet.stationaryDistanceCm,
-      movingEnergy: packet.movingEnergy,
-      stationaryEnergy: packet.stationaryEnergy,
+      movingDistanceCm: generic ? null : packet.movingDistanceCm,
+      stationaryDistanceCm: generic ? null : packet.stationaryDistanceCm,
+      movingEnergy: generic ? null : packet.movingEnergy,
+      stationaryEnergy: generic ? null : packet.stationaryEnergy,
+      genericPresence: generic ? true : null,
+      genericDistanceCm: generic ? packet.genericDistanceCm : null,
     );
     _events.add(event);
     while (_events.length > capacity) {
@@ -141,8 +144,13 @@ final class DetectionEngine {
       case TargetState.both:
         return true;
       case TargetState.noTarget:
-      case TargetState.unknown:
         return false;
+      case TargetState.unknown:
+        final cm = radar.genericDistanceCm;
+        return radar.genericPresence == GenericRadarPresence.present &&
+            cm != null &&
+            cm > 0 &&
+            cm <= 65534;
     }
   }
 

@@ -469,3 +469,582 @@ flutter build apk --debug -t lib/main.dart
   top of `context.md` and this ledger. Implementation files untouched.
 - **Verification:** Documentation-only. No analyze, tests, APK or
   hardware. PENDING human README review.
+
+## OPT-00 - 2026-11-29
+
+- **Status:** Bounded source assessment complete. Human reports ESP32
+  flashing, SoftAP and app connectivity. Physical radar acquisition
+  remains unresolved and optical acquisition stays disabled.
+- **Delta:** Added the prioritized performance manifest to
+  `docs/IMPLEMENTATION_PLAN.md` and a handoff to `context.md`. The smallest
+  candidate is suppressing covered-route telemetry builds. Freshness
+  timer and SQLite write changes require separate backend authorization.
+  Firmware scheduling and bundle changes require profiling evidence.
+- **Verification:** No profiling, builds, static analysis, tests or
+  device checks executed. No production sources, dependencies or Git
+  state changed.
+
+## OPT-01A - 2026-11-29
+
+- **Implemented:** OPT-03. Both SQLite upserts now await a direct insert.
+  Duplicate detections still use IGNORE and assessments still use REPLACE.
+  The existing queue, count refresh, schema and shutdown are untouched.
+- **Deferred:** OPT-01 awaits a human baseline trace. Other findings
+  remain deferred. The complete backend lock applies again.
+- **Verification:** Bounded source review only. Existing in-memory
+  history regression suite and real SQLite lifecycle checks are PENDING.
+
+## QA-01 - 2026-11-29
+
+- **Input:** Human `flutter analyze` reported 1,397 issues, predominantly
+  package-resolution cascades in `resqFrontend/`.
+- **Cleanup:** No active app, diagnostic, asset, script or test references
+  to the independent reference app were found. The tracked reference
+  tree was clean. Removed it from the working tree and retained a local
+  archive of the complete tree, including ignored release artifacts.
+  Copied all ten Stitch files to the docs tree and verified their hashes.
+  Updated the README reference.
+- **Corrections:** Two alarm test method handlers now explicitly return
+  null on their successful paths. Updated null-aware collection syntax,
+  braces and redundant theme imports in the frontend.
+- **Deferred:** Existing framework deprecations and backend informational
+  lints. Superseded frontend widgets and their legacy theme remain
+  cleanup candidates. The approved Stitch variants are retained.
+- **Verification:** Source inspection only. Analyzer and regression
+  reruns are PENDING. No backend production or firmware edits.
+
+## REL-02 - 2026-11-29
+
+- **Status:** Source publication authorized and blocked. Origin matched
+  `https://github.com/SameerGera/ResQ.git`. Local `main` and the cached
+  `origin/main` both pointed to `35e3a85`. Fetch could not write
+  `.git/FETCH_HEAD`, and the remote query failed to resolve `github.com`.
+  The live remote tip and fast-forward eligibility are unconfirmed.
+- **Release scope:** The Android manifest already specifies launcher label
+  `ResQ`. The working tree contains the pre-existing MVP changes and
+  reference-app cleanup. REL-02 updated this ledger and `context.md`.
+- **Hygiene:** Targeted index and nonignored worktree path and content
+  checks found no credential or generated artifact candidates. Relevant
+  sensitive filenames were absent from reachable local Git history.
+  Ignore rules cover the firmware credential header, local Android
+  configuration, Python environment, and firmware and Flutter outputs.
+- **Evidence:** Human-approved frontend. Latest human static analysis
+  reported 0 errors, 0 warnings, and 26 informational diagnostics. Final
+  regression, Android and firmware builds, and physical validation are
+  PENDING. No staging, commit, push, release tag, or binary upload occurred.
+
+## REL-02R - 2026-11-29
+
+- **Synchronization:** Local `main`, cached `origin/main`, and the matching
+  local `FETCH_HEAD` record point to `35e3a85`. The managed fetch again failed
+  with a write denial for `.git/FETCH_HEAD`, and the live remote query failed
+  to resolve `github.com`. No staging, commit, or push occurred.
+- **Release paths:** All 155 tracked deletions belong to the obsolete
+  `resqFrontend/` tree. The ten Stitch exports are present in docs.
+  The newly untracked `firmware.zip` is outside the staging list and remains
+  on disk. Reused REL-02 credential and artifact checks and confirmed the
+  exclusion rules and intended release path list. No implementation edits.
+- **Handoff:** Fetch and confirm fast-forward eligibility from unrestricted
+  PowerShell before staging. Final regression, build, and physical
+  verification remain PENDING.
+
+## HW-DEBUG-01 - 2026-11-29
+
+- **RD-01 — NO DEFECT FOUND.** `firmware/include/local_config.h` sets
+  `config.radarWiringConfirmed` true. `HardwareConfig` supplies binary,
+  RX18, TX19, 115200 baud, OUT disabled. The example and default flag
+  are false. `firmware/platformio.ini` selects `smartelex_c6_pico`, Arduino
+  `esp32-c6-devkitc-1`, pioarduino 55.03.31-1. `RadarDriver::reading`
+  publishes unknown (255) when disabled, except for a prior setup error.
+  High confidence in source settings. Confirm the flashed enable flag
+  with the startup line and flashed mode/pins/baud with flash provenance.
+  No source correction indicated if it matches the verified installation.
+- **RD-02 — PROTOCOL COMPATIBILITY ISSUE.** `RadarDriver::poll`,
+  `RadarFrameParser::push`, and `asciiRadarReading` select and interpret
+  different formats. The hardware-team sketch cited in `firmware/README.md`
+  reads ASCII at 115200; binary mode expects typed framed reports. Pure
+  ASCII normally cannot satisfy binary startup. Correctly selected ASCII
+  distance is healthy with unknown target and null typed readings, and
+  `OFF` is a healthy no-target sample. No typed alarm is possible from an
+  ASCII distance. High confidence in mapping, unknown module output.
+  Confirm with a compatible passive capture or the bounded probe; select
+  only the observed format. Sparse reports can become stale after 350 ms.
+- **RD-03 — SUSPECTED HARDWARE ISSUE.** `RadarDriver::begin` and
+  `HardwareConfig::radarRx` expect radar TX to reach GPIO18 with common
+  ground and compatible UART levels. The documented team sketch used GPIO4/5;
+  its proposed I2C GPIO18/19 also overlaps production UART1. Those records
+  do not establish physical assignments. Low confidence in a physical
+  cause from warmth alone. Measure the revision-appropriate supply under
+  load and compare signals at radar TX and ESP RX; correct only the
+  confirmed supply, ground, level or routing discrepancy.
+- **RD-04 — REQUIRES RUNTIME EVIDENCE.** `firmware/src/main.cpp` `setup`
+  starts networking then the sensor drivers. `loop` polls radar before
+  publishing once per second. `RadarDriver::begin` requests a 512-byte RX
+  buffer before opening UART1 at 8N1. Buffer setup failure gives a
+  nonrecovering error for that boot. `poll` consumes up to 256 bytes per
+  iteration. Startup is initializing (0), then error (2) after two seconds
+  without a valid record or earlier for a recognized malformed record.
+  The bounded binary parser syncs to the header and validates length,
+  mode, target, and end markers. The bounded ASCII parser rejects malformed
+  or truncated records. First or subsequent valid records restore OK (1)
+  while polling is active. Loss after OK yields stale (3) after 350 ms.
+  `invalidate` drops the typed sample and resets continuous absence while
+  preserving the binary episode. `pollProbe` counts bytes and both formats
+  for ten seconds, prints a summary, and stops UART. Source confidence
+  high; setup failure versus absent/malformed bytes is unverified.
+  Check logs and probe counts. If valid signals reach the configured pin
+  while acquisition still fails, expose UART startup and parser counters
+  in a separately authorized firmware diagnostic.
+- **RD-05 — NO DEFECT FOUND.** `encodeSnapshot` and
+  `HttpTelemetry::handleRequest` serve v1 with uint16 sequence, a 32-hex
+  boot ID, nonnegative millisecond uptime, integer health and target enums,
+  uint32 episode, and typed distance/energy integers or null. These match
+  `JsonTelemetryDecoder.decode`, `_radar` and the sensor enums. A valid
+  unavailable radar section preserves its health independently of optical.
+  `WifiTelemetryService._accept` drops duplicate/obsolete documents.
+  `RescueRepository._onLink` stores fresh device status even when clearing
+  unavailable radar readings. `_refreshFreshness` uses monotonic receipt
+  time and 2 s radar / 3 s status limits. High source confidence. Verify
+  actual replies advance with stable boot ID; scope a contract correction
+  only if captured output or runtime handling differs.
+- **RD-06 — NO DEFECT FOUND.** `presentRescueState` maps fresh error
+  status through `_health` and `RadarInstrument.build` shows it when no
+  target is displayed. Initializing and disabled/unknown targets use
+  unavailable on the connected radar panel; stale and offline have their
+  own labels. A retained fresh error takes precedence during reconnect.
+  High source confidence. Compare the live label with HTTP from the same
+  boot and production APK. No presentation correction indicated.
+- **Execution:** Human confirms prior build, flashing, SoftAP and app
+  connectivity. No hardware readings, serial output, HTTP captures, builds,
+  tests, analysis, flashing, or Git mutations were produced by this audit.
+  Production implementation modifications: 0. Publishing remains paused.
+
+## HW-DEBUG-02 - 2026-11-29
+
+- **LD-D01 — Documented compatibility issue.**
+  `firmware/include/radar_frame.h` `RadarFrameParser::push` previously
+  accepted only 13- and 35-byte payloads. Hi-Link LD2410D v1.01 §1.3.2
+  Table 12 describes arrays through their reported maximum gates. §1.2.3
+  gives a configured gate range of 2–8. Accept shorter engineering
+  payloads only when the bounds and `19 + movingGate + stationaryGate`
+  length agree. Preserve the previously supported 35-byte shape and
+  existing type, target, marker and footer checks. The documented frames
+  use little-endian lengths and distances. The normal sample sets
+  stationary target while its only nonzero distance occupies the moving
+  slot. The engineering sample sets both targets while stationary
+  distance is zero. Treat both as unknown stationary distance without
+  changing target or relabeling a field. Short layouts are derived
+  from the tables; their occurrence on the installed unit is unverified.
+  Regression risk is accepting out-of-format short payloads, bounded by
+  field and framing checks. Run the vendor and synthetic host fixtures.
+  [Hi-Link protocol v1.01](https://www.rajguruelectronics.com/Product/33426/190126150232.01.pdf)
+- **LD-D02 — Confirmed parser recovery defect.**
+  `RadarFrameParser::push` waited for the whole declared frame before
+  examining the type and AA marker. An impossible long candidate followed
+  by a complete basic report could retain that report until more bytes
+  arrived. Check the type and marker as soon as both arrive. Gate/length
+  mismatches in shorter engineering reports are removed as soon as
+  their gate bytes arrive. This keeps the 45-byte maximum and bytewise
+  resynchronization. Verify the malformed-prefix and concatenated-frame
+  fixtures in `firmware/test/pure_logic.cpp` `testLd2410dReports`.
+- **LD-D03 — Confirmed startup handling gap.**
+  `firmware/src/radar.h` `RadarDriver::begin` treated the void UART
+  begin call as successful and could report a parser timeout after
+  driver installation failed. Verify the installed-driver predicate
+  before enabling polling. Retain the pre-begin 512-byte buffer request
+  and its returned-size check. ESP32-C6 UART1 and hardware USB CDC
+  logging are separate. Inspected local Arduino-ESP32 3.3.0 and upstream
+  source for these APIs; the exact pinned 3.3.1 source was inaccessible.
+  Compatibility with the pin is pending the human firmware build.
+  Confirm the UART readiness line on the pinned image.
+  [Arduino-ESP32 HardwareSerial](https://github.com/espressif/arduino-esp32/blob/master/cores/esp32/HardwareSerial.cpp)
+- **LD-D04 — Defensive diagnostics.** `RadarDriver::begin`, `poll`,
+  `invalidate` and `pollProbe` add a bounded UART outcome, first startup
+  result and probe parser-rejection counts. The startup timeout is
+  evaluated after the current bounded read so a complete queued sample
+  can resolve startup in that iteration. The 2 s and 350 ms thresholds,
+  unsigned wraparound arithmetic, valid-record recovery and episode
+  rearm rules stay in place. Compare startup results and probe counts
+  with HTTP health. ASCII report cadence is unverified; sparse reports
+  may still expire. Production does not log per record.
+- **LD-D05 — ASCII and selection.** `firmware/include/radar_ascii.h`
+  `RadarAsciiParser::push` and `finish` already handle exact LF/CRLF
+  `OFF` and decimal `distance:<cm>` (1–65534), split and consecutive
+  lines, malformed/oversized input, and recovery at the next boundary.
+  Existing regression sources cover these invariants. The independent
+  report describes text at 115200, and the manufacturer describes binary
+  at 115200. Neither establishes this module's output. Automatic selection
+  is deferred: independently feeding both parsers or counting ASCII
+  matches can credit exact text fragments inside binary packets;
+  production selection would need proven ownership of frame boundaries
+  and real mixed/noisy captures. The bench probe publishes unavailable.
+  [LD2410D field report](https://github.com/esphome/esphome/issues/16370)
+- **LD-D06 — Deferred application-contract boundary.** A future authorized
+  extension can add optional `radar.genericPresence` and
+  `radar.genericDistanceCm` while keeping positive ASCII `target=255`.
+  `OFF` remains target 0 plus explicit generic absence. Add data in
+  `firmware/include/radar_ascii.h` and `telemetry.h`, and feed the episode
+  lifecycle from `firmware/src/radar.h`. Old clients ignore the new
+  keys and keep the current unavailable result for generic presence.
+  New handling would touch `docs/HW-01.md`,
+  `lib/core/protocol/wifi_transport.dart`, `json_telemetry_decoder.dart`
+  in that directory, `lib/data/models/sensor_packets.dart`,
+  `lib/data/repositories/rescue_repository.dart`,
+  `lib/domain/detection_engine.dart`, and
+  `lib/frontend/contracts/backend_presentation.dart` and
+  `presentation_state.dart` for generic distance, rendered in
+  `lib/frontend/widgets/stitch_radar.dart`. Scope the existing detection
+  engine to healthy, fresh, explicitly present generic readings with
+  unknown classification; retain typed precedence and the existing alarm
+  service. Reuse one episode/deduplication stream per boot and require
+  sustained healthy OFF before rearming. Verify legacy payloads, typed
+  and generic precedence, separate distance ranges, invalid or stale
+  input, one alarm per episode, OFF rearm, and reconnect/reboot dedup.
+- **Execution:** Authored tests only. No build, host test, serial monitor,
+  flashing, static analysis, application change, local configuration
+  change, or Git operation occurred. Physical acquisition remains
+  unverified. Locks restored and publication paused.
+
+## HW-FINAL - 2026-11-29
+
+- **Status: PARTIAL.** Preserved the HW-DEBUG-02 UART startup and binary
+  parser corrections. No on-device execution. The 512-byte RX buffer
+  request remains before UART1 start, with the installed-driver check
+  afterward. USB CDC logging stays separate. The 256-byte poll budget,
+  2 s startup deadline, 350 ms radar expiry, wrap-safe elapsed checks,
+  and 1 Hz snapshot cadence remain. New snapshots read sensor health and
+  age; repeating an HTTP snapshot does not advance sequence freshness.
+  Actual ASCII and binary reporting cadence is unverified.
+- **HF-01 — Confirmed parser defect.** `RadarAsciiParser::push` treated a
+  binary payload newline as an ASCII record boundary, allowing complete
+  text-like byte runs inside an LD2410D engineering report to masquerade
+  as positive or absence records. The parser now quarantines recognized
+  binary report envelopes using the shared header and bounded length,
+  and clears a truncated quarantine after the existing 100 ms input gap.
+  It reports a recognized binary header as a rejection. Maximum quarantine
+  without an input gap is 45 bytes. This can discard nearby text after a
+  corrupted header/length until the bounded skip expires. Exact text
+  fragments whose binary framing was lost are indistinguishable from
+  text records in isolation, so select ASCII only after identifying the
+  module's output. The change does not perform protocol selection.
+  Regression `testRadarAscii` uses a synthetic engineering envelope
+  containing both ASCII forms and checks recovery at its end and after
+  truncation. The published LD2410D fixtures and prior recovery tests remain.
+- **External review:** SoftAP `ResQsense-01`, `/telemetry`, 1 Hz app
+  polling, app-compatible v1 JSON, explicit ASCII acquisition, and error
+  status with null measurements when enabled optical hardware fails are
+  already implemented. Reject inferred movement, uncalibrated SpO2, a
+  hardcoded password, fabricated production telemetry, and replacing
+  `main.cpp`. Hardware health and calibration gates stay in force.
+- **HF-02 — Generic-presence contract blocker.**
+  `JsonTelemetryDecoder._radar` reads named keys, so legacy clients would
+  ignore optional additions. The current decoder maps healthy unknown
+  target to unavailable, the repository clears that reading, and
+  `DetectionEngine` admits only typed targets. `HistoryCodec`,
+  `DetectionEvent` and the SQLite detection table can retain an unknown
+  target but have no generic-distance field. Preserving the actual
+  distance durably would require a schema change or a separate durable
+  store. The complete integration was stopped at that boundary. No
+  values were put in typed slots and no contract or app code was changed.
+- **Automated evidence:** In `firmware/`, the documented
+  `g++ -std=c++17 -Iinclude test/pure_logic.cpp` command compiled with
+  installed MinGW and its assertion executable exited 0. Six test
+  functions passed, zero failed or skipped. No Flutter verification was
+  applicable. The exact pinned command
+  `& .\.venv\Scripts\python.exe -m platformio run -e smartelex_c6_pico`
+  exited 1 before compilation on `.platformio/platforms.lock`.
+  One retry using a writable temporary PlatformIO core and the exact
+  cached platform exited 1 because GitHub DNS blocked retrieval of
+  Arduino-ESP32 3.3.1 and esp_install. Its isolated setup also reported
+  missing certifi. No compiler diagnostics, RAM/flash size, or new image.
+  Presence of an older `.pio/build/smartelex_c6_pico/firmware.bin` is not
+  verification evidence.
+- **Scope and handoff:** Edited only `firmware/include/radar_ascii.h`,
+  `firmware/include/radar_frame.h`, `firmware/test/pure_logic.cpp` and
+  checkpoint records. The entry hash manifest stored in process-local
+  temporary storage was unavailable to the later shell, so independent
+  byte-for-byte baseline comparison is unverified. Keep local pins and
+  credentials. Use probe first if the format is unknown, then select the
+  observed format and verify startup, no-target, presence, interruption,
+  recovery, and optical unavailable/null semantics. No upload, Git
+  mutation, or publication. Implementation and verification locks restored.
+
+## HW-DEBUG-03 - 2026-11-29
+
+- **Input:** Human reports the HW-FINAL image compiled and uploaded at
+  14.0% RAM and 77.9% flash. Operational radar still reported error.
+  Subsequent probe upload succeeded but COM3 at 115200 was silent. These
+  observations concern earlier images, and the physical wiring is unverified.
+- **Confirmed source causes:** `RadarDriver::pollProbe` logged once at
+  ten seconds, shut down UART1, and never emitted again. `poll` also
+  returned before probe dispatch on failed initialization. Startup messages
+  can precede monitor attachment. The configured USB mode and CDC-on-boot
+  flags select hardware USB Serial/JTAG `Serial`; the radar uses `Serial1`.
+  Local Arduino-ESP32 3.3.0 source confirmed the hardware CDC mapping and
+  TX API. Exact 3.3.1 build and runtime COM-port confirmation remain pending.
+- **Correction:** `main.cpp` sets a probe-only 512-byte CDC TX ring and
+  zero TX timeout, then retains `Serial.begin(115200)`. `RadarDriver`
+  dispatches probe reporting even if UART acquisition is disabled or
+  failed, retains its 256-byte per-loop read budget, and writes only
+  when the whole line fits the CDC TX queue. `RadarProbe` supplies
+  64-bit uptime and counters, ages, initialization outcome, probe health
+  and reason, optional OUT observation and the first 16 observed bytes.
+  The malformed count is parser rejection events across both formats.
+  Probe results do not enter operational radar telemetry or alarms.
+- **Configuration:** `hardware_config.h` includes the present
+  `local_config.h`. Relevant fields match the human's settings. With
+  optical disabled, `OpticalDriver::begin` returns before arming its
+  retry state and `poll` returns before I2C. No changes to configuration,
+  credentials, optical, parsers, HTTP/JSON, or Flutter.
+- **Verification:** Existing MinGW C++17 host compile and assertion binary
+  both exited 0. Seven test functions passed, including timing beyond ten
+  seconds, zero input, UART outcomes, rejection counts, stale/valid
+  recovery and bounded hex. Pinned PlatformIO command exited 1 at
+  `.platformio/platforms.lock` permission denial before compilation.
+  No new ESP32 artifact, flashing or Git operation.
+
+## HW-FIX-02 - 2026-11-29
+
+- **Evidence:** Human reports UART1 ready at GPIO18/19 and zero received
+  bytes. The actual harness was reported as D4/D5/D6, matching the team's
+  RX4/TX5 and OUT6 sketch. The local header has RX4/TX5, 115200 baud,
+  probe active, radar enabled, optical disabled, and OUT unconfigured.
+- **Cause and correction:** The enabled-radar assertion delegated both
+  UART pins to `availableHeaderGpio`, which excludes the straps. The
+  unchanged general allowlist and new `validRadarPins` admit exactly
+  RX4/TX5 when `radarGpio45StrapsConfirmed` is explicitly true. Other
+  UART combinations, OUT and I2C gain no new pins. Baud, uniqueness,
+  flash/USB exclusion, and cross-peripheral checks remain in force.
+- **Hardware gate:** The SmartElex Pico pinout identifies MTMS as GPIO4,
+  MTDI as GPIO5 and MTCK as GPIO6. Espressif documents MTMS/MTDI as
+  SDIO timing straps, a 3 ms hold after CHIP_PU rises, and regular I/O
+  after sampling. The assembled signal levels and reset behavior were
+  not verified. The local file remains unedited and the opt-in off.
+  [SmartElex board pinout](https://robu-prod-media.s3.ap-south-1.amazonaws.com/uploads/2025/10/SmartElex-ESP32-C6-Mini-1-N4-Pico-Development-Board-1.pdf)
+  [Espressif ESP32-C6 datasheet](https://documentation.espressif.com/esp32-c6_datasheet_en.html)
+- **Verification:** The MinGW C++17 host suite compiled and ran with exit
+  0, seven test functions, and compile-time pin-policy cases, using a
+  temporary credential-free, opted-in header. A syntax-only compile
+  against the actual unconfirmed header exited 1 at the expected assertion.
+  The pinned PlatformIO run exited 1 at `.platformio/platforms.lock`
+  permissions before compilation. No flashing, parser changes, Flutter
+  changes, or Git operations.
+
+## HW-COMPAT-01 - 2026-11-29
+
+- **Reference and evidence:** Compared against the human-supplied sketch
+  behavior. Its previous success is human-reported. The new UART capture
+  had thousands of bytes and an incomplete `Error: flashDat` prefix,
+  then zero bytes on later runs. OUT6 was LOW and USB disconnected once.
+  No valid measurements or complete sensor error were captured.
+- **Differential:** Both paths use Arduino's `Serial1`, same UART1 pin
+  route and 115200 8N1 in the assembled configuration, and passive reads
+  without command writes. USB `Serial` is separate. The standard ResQ
+  path starts Wi-Fi first, requests a 512-byte RX buffer, and reads up
+  to 256 bytes per loop before optical and HTTP work. It polls optical
+  after radar; optical is disabled and its default pins are GPIO6/7.
+  The reference waits 2 s, uses default RX buffering, initializes UART
+  and OUT before optical/Wi-Fi, uses I2C18/19, polls optical first when
+  available, and exposes a distinct endpoint/schema. Strapping conditions
+  are sampled before firmware startup; the added delay cannot alter them.
+- **Confirmed gap and correction:** Standard probe used high-impedance
+  `INPUT` and only latched whether either OUT level was seen. It could
+  not reproduce the reference pull-down or report a complete error line.
+  A default-off, configuration-checked reference profile waits 2 s
+  without blocking, opens UART1 with default RX buffer, sets OUT6
+  `INPUT_PULLDOWN`, and starts the existing AP afterward unless isolated.
+  OUT duration, transitions, 2 s HIGH/5 s LOW confirmation, the 2 s ASCII
+  distance age, and bounded printable lines are diagnostics only. The
+  two-second startup delay is an experiment, not a diagnosed production fix.
+- **Scope:** No local config, parser, endpoint, credentials, operational
+  detection, optical implementation or Flutter changes. Generic OUT
+  cannot represent a moving or stationary target in the existing JSON
+  contract or enter existing typed detection/persistence faithfully.
+- **Verification:** Existing MinGW host compilation and test executable
+  exited 0, with eight test functions. The new regression covers startup
+  status, complete CRLF error capture, distance expiry, control byte
+  filtering, truncation, and OUT confirmation/release boundaries.
+  Pinned ESP32-C6 build exited 1 at `.platformio/platforms.lock`
+  permission denial before compiling. No flash or Git operation.
+
+## HW-COMPAT-02 - 2026-11-29
+
+- **Status: PARTIAL.** Human captured 42 and 36 valid physical ASCII
+  records respectively, with zero malformed candidates or binary
+  frames and positive diagnostic OUT. Wi-Fi was intended in the
+  second run. Operational Wi-Fi coexistence and acceptance remain pending.
+- **Firmware:** `radarReferenceAscii` reuses the reference startup
+  sequence with `RadarProtocol::ascii`, both reference probe flags false,
+  2 s nonblocking settle, default UART buffer, OUT6 pull-down when
+  enabled, UART before Wi-Fi, and optical disabled. Local credentials
+  and configuration are untouched. Valid ASCII distances and OFF share
+  the existing boot-scoped episode counter and 2 s healthy rearm.
+  The 350 ms UART stale cutoff remains. Probe and OUT diagnostics
+  cannot enter the production detection path.
+- **Contract and user experience:** JSON v1 carries the optional paired
+  generic presence/distance fields. The decoder keeps absent, unknown,
+  explicit false and explicit true distinct and rejects contradictory
+  fields without disabling valid optical data. The previous decoder
+  ignored the new keys and treated a positive unknown target as
+  unavailable. Fresh generic readings use the existing repository,
+  alarm and history path. Radar and history show measured distance
+  separately with an unclassified target. No motion or energy is inferred.
+- **Persistence:** SQLite v2 transactionally adds nullable
+  `generic_presence` and `generic_distance_cm` columns. The legacy
+  schema, IDs, typed data, indices, history order and upserts are
+  preserved. Prior unknown detections keep null generic fields.
+- **Verified:** Existing C++17 host build and suite exited 0, eight test
+  functions. Credential-free operational configuration syntax check
+  exited 0. The Python SQLite migration regression exited 0, one test,
+  exercising the actual migration SQL against v1 rows. Android's
+  sqflite migration callback remains unverified. Standalone installed
+  Dart analyzer exited 0 with 0 errors, 0 warnings and 26 infos.
+- **Blocked:** Pinned PlatformIO exited 1 at `platforms.lock` before
+  compilation, with no RAM/flash result or fresh image. Flutter
+  launcher and installed-cache attempts were blocked by SDK permissions.
+  The isolated installed-SDK test invocation exited -1073741816 after
+  0 tests ran and 11 suites failed to load on loopback socket error 10057.
+  Flutter analyze through the isolated SDK also could not list an SDK
+  template directory. The debug APK build reached Gradle with the
+  installed JDK, then Gradle exited 1 on its wrapper lock. Flutter
+  reported -1073741816. The existing APK predated this checkpoint.
+- **Handoff:** No device flashing or installation, dependency changes,
+  Git mutation, or publishing. Source and automated verification locks
+  restored. Operational acceptance requires real JSON, fresh live
+  distance and alarms, acknowledgement, OFF rearm, on-device persisted
+  history, and sensor interruption/recovery.
+
+## HW-COMPAT-03 - 2026-11-29
+
+- **Differential:** Both reference modes used the same UART and OUT setup,
+  settle interval and loop pacing. When AP startup was enabled, both
+  initialized it synchronously before their first UART read. Probe
+  could run with Wi-Fi off and counted bytes using its mixed-format
+  observer. Operational mode used its own identical-size read budget,
+  called the strict ASCII parser separately with `millis`, recorded
+  health/episodes, and had a 2 s startup deadline. Probe used uptime
+  for its parser timestamp. No FIFO flush, double read, or separate
+  ASCII reset was found. Operational staleness reset only the binary
+  parser; ASCII handles inter-byte interruption internally.
+- **Failure mechanism:** The old label is reached when initialization
+  survives the read pass for two wall-clock seconds without a valid
+  record. A parser rejection goes directly to the error state with a
+  different initial reason. AP startup time was charged to that window
+  while UART servicing was paused. The previous log proves no accepted
+  record by the deadline; UART silence, incomplete lines, sensor
+  startup behavior and the actual time spent starting Wi-Fi on that
+  boot are not established. The timeout never disabled the UART.
+- **Correction:** Share the read budget and validated ASCII parser call,
+  pass each operational parse result to diagnostic counters without
+  consuming the UART again, and keep probe output isolated from the
+  operational sample. Both reference modes get a read pass before
+  optional AP startup and a fresh pending window afterward. This does
+  not refresh an existing sample, erase an error, or alter the timeout
+  constant. Add opt-in operational counters, phase, Wi-Fi status,
+  printable lines, OUT, health/reason, generic distance and episode.
+- **Rearm boundary:** The reported three OFF lines, then more than 27 s
+  without a valid record, cannot meet two seconds of fresh explicit
+  UART absence. Once stale, low OUT and silence provide no validated
+  evidence of healthy absence. A continuing episode remains deduplicated.
+- **Verification:** Existing MinGW C++17 host build and executable
+  exited 0, nine test functions. The added case checks startup
+  observation, zero bytes, incomplete/malformed input, subsequent valid
+  ASCII, bounded reporting and stale diagnostic values. Pinned
+  `smartelex_c6_pico` exited 1 before compilation because
+  `.platformio/platforms.lock` was unwritable. No retries, flashing,
+  local config changes, parser edits, Flutter changes, or Git operations.
+
+## HW-COMPAT-03R - 2026-11-29
+
+- **Status:** VERIFIED SOFTWARE — PHYSICAL VALIDATION PENDING.
+  Flutter tests skipped by human instruction after an interrupted run
+  with no final count. That run is not a pass or a fail.
+- **History:** BLE typed radar could not consume the module's ASCII
+  stream. HW-COMPAT-01 added the reference probe that the human used
+  to capture real `distance:` records. HW-COMPAT-02 published those
+  records as generic presence but kept a 350 ms expiry and a 2 s
+  startup fault. Probe mode never applied that fault, so diagnostic
+  captures could succeed while operational mode logged
+  `no-valid-record-in-2s` and the 1 Hz JSON missed a short-lived sample.
+- **Corrections:** `RadarSession` owns operational ASCII health.
+  Startup silence becomes health 255 and acquisition continues. One
+  rejected line does not fault the sensor; eight consecutive rejected
+  lines do. Positive distance remains publishable for 2 s. OFF remains
+  qualified only across gaps under 350 ms, including a poll with no new
+  byte while the last OFF is still inside that gap. A longer gap
+  interrupts rearm. GPIO6 HIGH clears published absence and does not
+  create a distance. UART1 requests a 4096-byte RX buffer, including
+  the reference path, and the loop drains it immediately after SoftAP
+  returns. Diagnostics stay opt-in and off the alarm path.
+- **Rejected:** The ASCII parser does not permanently poison the record
+  after a delimiter. A stalled partial waits for a newline before the
+  next record is trusted. Wi-Fi is not established as the physical
+  cause of UART silence.
+- **Flutter:** No source defect found in generic decode, detection,
+  alarm dedup, or SQLite v2. No application edit. JSON field names
+  unchanged. Endpoint remains `http://192.168.4.1/telemetry`.
+- **Verification:** `g++ -std=c++17 -Iinclude test/pure_logic.cpp`
+  then the temp executable, exit 0, 10 functions, 0 assertion failures.
+  `& .\.venv\Scripts\python.exe -m platformio run -e smartelex_c6_pico`
+  exit 0. RAM 46300/327680 (14.1%). Flash 1022774/1310720 (78.0%).
+  `flutter analyze` exit 1 with 26 informational diagnostics and no
+  error or warning lines in the captured log. Flutter test was skipped
+  on human instruction. `flutter build apk --debug -t lib/main.dart`
+  exited 0 in 22.9 s. Artifact:
+  `build/app/outputs/flutter-apk/app-debug.apk`. Gradle warned that
+  device_info_plus, package_info_plus, and wakelock_plus still apply
+  the Kotlin Gradle Plugin.
+  `local_config.h` untouched. No flash, install, or Git mutation.
+- **Limitation:** Three OFF records and then silence cannot prove two
+  seconds of live absence. GPIO6 LOW with no UART matches both an empty
+  room and a disconnected sensor. Do not publish that as healthy absence.
+- **COM3 follow-up:** The flashed image printed `Radar fault: persistent-invalid-ascii` with no distance line. A line longer than 15 characters was counted twice, and boot text could fault the sensor before any measurement. Overlong input now counts once, at its newline. Health stays unknown until a valid record; the first rejected line is printed as `Radar rejected: [...]`. Host suite exit 0. Pinned compile exit 0, RAM 46316/327680, flash 1022954/1310720. Not flashed.
+
+## HW-COMPAT-04 - 2026-11-29
+
+- **Status:** PARTIAL. Physical probe evidence is historical. The COM3
+  `distance:0` rejection establishes that UART text reached the parser.
+  The prior eight-rejection fault was reachable after an accepted record,
+  and could accumulate across arbitrarily long gaps. The capture does
+  not establish the sensor-side meaning of zero or Wi-Fi interference.
+- **Baseline:** Both reference configurations already used Serial1,
+  115200 8N1, the same 4096-byte RX buffer, OUT6 pull-down and 2 s settle.
+  Both read before and immediately after synchronous SoftAP startup when
+  enabled. The probe remained isolated from operational detection.
+- **Firmware:** Shared parser framing preserves the LF boundary after
+  partial binary headers and stalled frames. A matching binary length
+  and footer define a trusted end of the envelope. Rejected lines never
+  refresh a reading or create absence. Unavailable data retains its
+  freshness-based state and diagnostic reason. Queued startup records
+  use the conservative maximum age since UART opened. Contradictory
+  OFF and HIGH are rejected before they can rearm an episode. Diagnostics
+  show separate distance and OFF counts and the state used by JSON.
+- **Integration:** Live generic distance, firmware episode IDs, alarm
+  acknowledgement, and SQLite v2 passed source review. The full Flutter
+  suite initially stalled in the synthetic repository disposal. Mocked
+  vibration and wakelock channels and completed teardown in `runAsync`.
+  Production Flutter, JSON v1 and SQLite schema files received no edits.
+- **Verification:** `g++ -std=c++17 -Wall -Wextra -Iinclude test/pure_logic.cpp`
+  and its executable exited 0, 10 test functions. Tests exercise malformed
+  binary headers/footers, framing recovery, timer wraparound, repeated
+  `distance:0`, buffered age, stale recovery, and contradiction at rearm.
+  The Python SQLite migration test exited 0, one test. `flutter test
+  --no-pub --reporter expanded` exited 0 with 105 passed and 0 failed.
+  `flutter analyze --no-pub lib test` reported 0 errors, 0 warnings and
+  26 infos, with managed launcher exit -1073741816. Installed `dart analyze`
+  exited 0 with the same diagnostic counts. The final targeted Dart analysis
+  of the changed Flutter integration test exited 0 with no diagnostics.
+- **Build blockers:** The standard pinned PlatformIO command exited 1
+  at `platforms.lock`. Writable cache attempts hit uv/esptool setup and
+  Windows child-process execution failures. No current firmware image
+  or RAM/flash figures. `flutter build apk --debug --no-pub -t lib/main.dart`
+  reached Gradle, which exited 1 at the wrapper distribution lock. Flutter
+  returned -1073741816. The existing APK predates this checkpoint.
+- **Handoff:** Keep operational ASCII, reference startup, OUT6, and
+  optical disabled. Enable startup diagnostics and compare positive
+  `distance_records`, the live generic sample and episode with HTTP,
+  live UI, alarm acknowledgement and history. OFF gaps under 350 ms for
+  2 s can rearm. Silence or GPIO6 LOW cannot prove continued absence.
+  Operational Wi-Fi coexistence and real-sensor recovery remain pending.
+  Local firmware config and credentials preserved. No flash, installation,
+  dependency change or Git mutation. Locks restored. Publishing paused.

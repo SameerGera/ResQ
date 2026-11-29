@@ -69,6 +69,31 @@ RadarPacket radar() {
 }
 
 void main() {
+  test(
+    'generic history round-trips without reclassifying v1 unknown events',
+    () {
+      final legacy = HistoryCodec.detectionToRow(detection())
+        ..remove('generic_presence')
+        ..remove('generic_distance_cm')
+        ..['target'] = TargetState.unknown.wireValue;
+      final old = HistoryCodec.detectionFromRow(legacy);
+      expect(old.genericPresence, isNull);
+      expect(old.genericDistanceCm, isNull);
+      final generic = HistoryCodec.detectionFromRow({
+        ...legacy,
+        'moving_distance_cm': null,
+        'moving_energy': null,
+        'generic_presence': 1,
+        'generic_distance_cm': 41,
+      });
+      final row = HistoryCodec.detectionToRow(generic);
+      expect(generic.id, old.id);
+      expect(generic.target, TargetState.unknown);
+      expect(generic.genericPresence, isTrue);
+      expect(row['generic_distance_cm'], 41);
+      expect(row['moving_distance_cm'], isNull);
+    },
+  );
   test('record serialization and null handling', () {
     final event = detection(distance: null);
     final roundTrip = HistoryCodec.detectionFromRow(

@@ -11,6 +11,83 @@ void main() {
     File('protocol/wifi_test_vectors.json').readAsStringSync(),
   ) as Map<String, dynamic>;
 
+  JsonTelemetryDocument decodeRadar(Map<String, Object?> radar) {
+    final body = Map<String, dynamic>.from(
+      vectors['valid_moving_and_vitals'] as Map,
+    );
+    body['radar'] = {
+      'health': 1,
+      'target': 255,
+      'detectionEpisode': 3,
+      ...radar,
+    };
+    return (decoder.decode(jsonEncode(body)) as JsonDecodeSuccess).document;
+  }
+
+  test(
+    'generic extension keeps absent, unknown, negative and positive distinct',
+    () {
+      expect(decodeRadar({}).radar?.genericPresence, isNull);
+      final unknown = decodeRadar({
+        'genericPresence': null,
+        'genericDistanceCm': null,
+      });
+      expect(unknown.radar?.genericPresence, GenericRadarPresence.unknown);
+      expect(unknown.radar?.presence, RadarPresence.unavailable);
+      final absent = decodeRadar({
+        'target': 0,
+        'genericPresence': false,
+        'genericDistanceCm': null,
+      });
+      expect(absent.radar?.genericPresence, GenericRadarPresence.absent);
+      expect(absent.radar?.presence, RadarPresence.notDetected);
+      // 159 cm was observed by the human on the physical radar.
+      final present = decodeRadar({
+        'genericPresence': true,
+        'genericDistanceCm': 159,
+      });
+      expect(present.radar?.genericPresence, GenericRadarPresence.present);
+      expect(present.radar?.genericDistanceCm, 159);
+      expect(present.radar?.target, TargetState.unknown);
+      expect(present.radar?.presence, RadarPresence.detected);
+      expect(present.radar?.movingDistanceCm, isNull);
+      expect(present.radar?.stationaryEnergy, isNull);
+      expect(present.vitals?.heartRateBpm, 72.5);
+    },
+  );
+
+  test(
+    'rejects contradictory generic fields without rejecting valid optical data',
+    () {
+      for (final fields in <Map<String, Object?>>[
+        {'genericPresence': true},
+        {'genericDistanceCm': 42},
+        {'genericPresence': 1, 'genericDistanceCm': 42},
+        {'genericPresence': true, 'genericDistanceCm': 42.5},
+        {'genericPresence': true, 'genericDistanceCm': 0},
+        {'genericPresence': true, 'genericDistanceCm': 65535},
+        {'genericPresence': true, 'genericDistanceCm': null},
+        {'genericPresence': true, 'genericDistanceCm': 42, 'target': 1},
+        {'genericPresence': true, 'genericDistanceCm': 42, 'movingEnergy': 0},
+        {'genericPresence': true, 'genericDistanceCm': 42, 'health': 3},
+        {'genericPresence': null, 'genericDistanceCm': 42},
+        {'genericPresence': false, 'genericDistanceCm': 42, 'target': 0},
+        {'genericPresence': false, 'genericDistanceCm': null},
+        {
+          'genericPresence': false,
+          'genericDistanceCm': null,
+          'target': 0,
+          'health': 2,
+        },
+      ]) {
+        final document = decodeRadar(fields);
+        expect(document.radar, isNull, reason: '$fields');
+        expect(document.hasInvalidSensor, isTrue);
+        expect(document.vitals?.heartRateBpm, 72.5);
+      }
+    },
+  );
+
   test('valid JSON telemetry', () {
     final result = decoder.decode(
       jsonEncode(vectors['valid_moving_and_vitals']),

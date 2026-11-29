@@ -38,7 +38,9 @@ CREATE TABLE detections (
   moving_distance_cm INTEGER,
   stationary_distance_cm INTEGER,
   moving_energy INTEGER,
-  stationary_energy INTEGER
+  stationary_energy INTEGER,
+  generic_presence INTEGER CHECK (generic_presence = 1),
+  generic_distance_cm INTEGER CHECK (generic_distance_cm BETWEEN 1 AND 65534)
 )
 ''');
         await db.execute('''
@@ -64,6 +66,18 @@ CREATE TABLE assessments (
         await db.execute(
           'CREATE INDEX assessments_observed ON assessments(observed_at_ms, id)',
         );
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'ALTER TABLE detections ADD COLUMN generic_presence INTEGER '
+            'CHECK (generic_presence = 1)',
+          );
+          await db.execute(
+            'ALTER TABLE detections ADD COLUMN generic_distance_cm INTEGER '
+            'CHECK (generic_distance_cm BETWEEN 1 AND 65534)',
+          );
+        }
       },
       onOpen: (db) async {
         // The previous process cannot still own an active assessment.
@@ -96,26 +110,20 @@ CREATE TABLE assessments (
 
   @override
   Future<void> upsertDetection(DetectionEvent event) async {
-    final db = _require;
-    await db.transaction((txn) async {
-      await txn.insert(
-        'detections',
-        HistoryCodec.detectionToRow(event),
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
-    });
+    await _require.insert(
+      'detections',
+      HistoryCodec.detectionToRow(event),
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
   }
 
   @override
   Future<void> upsertAssessment(AssessmentRecord record) async {
-    final db = _require;
-    await db.transaction((txn) async {
-      await txn.insert(
-        'assessments',
-        HistoryCodec.assessmentToRow(record),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    });
+    await _require.insert(
+      'assessments',
+      HistoryCodec.assessmentToRow(record),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   @override

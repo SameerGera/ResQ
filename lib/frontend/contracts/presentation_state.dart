@@ -52,6 +52,7 @@ class RadarReading {
     this.motionState,
     this.movingDistanceMeters,
     this.stationaryDistanceMeters,
+    this.genericDistanceMeters,
     this.timestamp,
   });
 
@@ -59,6 +60,7 @@ class RadarReading {
   final RadarMotionState? motionState;
   final double? movingDistanceMeters;
   final double? stationaryDistanceMeters;
+  final double? genericDistanceMeters;
   final DateTime? timestamp;
 }
 
@@ -81,6 +83,7 @@ typedef HistoryEntry = ({
   RadarMotionState? motion,
   double? movingDistanceMeters,
   double? stationaryDistanceMeters,
+  double? genericDistanceMeters,
   double? heartRateBpm,
   int? spo2Percent,
   DateTime? measuredAt,

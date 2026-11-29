@@ -17,6 +17,8 @@ final class DetectionEvent {
     required this.stationaryDistanceCm,
     required this.movingEnergy,
     required this.stationaryEnergy,
+    this.genericPresence,
+    this.genericDistanceCm,
   });
 
   final String id;
@@ -29,6 +31,8 @@ final class DetectionEvent {
   final int? stationaryDistanceCm;
   final int? movingEnergy;
   final int? stationaryEnergy;
+  final bool? genericPresence;
+  final int? genericDistanceCm;
 }
 
 @immutable

@@ -75,6 +75,31 @@ Do not send fabricated zeros for missing measurements.
   Measurements may be null.
 - Radar distances and energies may be null independently of target.
 
+### Generic radar presence (optional v1 extension)
+
+Send `radar.genericPresence` and `radar.genericDistanceCm` together.
+Omitting both means the extension was not supplied. Explicit nulls for
+both mean generic presence is unknown and make no assertion about typed
+data. A non-null presence must be a JSON boolean and requires OK health
+and null or omitted typed distances and energies:
+
+| Generic presence | Generic distance | Target | Meaning |
+| --- | --- | --- | --- |
+| `true` | Integer 1-65534 cm | `255` | Unclassified presence from valid ASCII distance |
+| `false` | `null` | `0` | Explicit absence from valid ASCII `OFF` |
+
+Reject a radar section that supplies only one key, an invalid type or
+bound, or contradictory fields. Optical validation stays independent.
+The ESP32 omits the pair for typed binary, stale, error, unavailable and
+probe snapshots. The prior v1 decoder ignores these keys and accepts
+the surrounding snapshot, but a positive record with target 255 stays
+unavailable and cannot raise a detection in that client.
+
+Generic and typed detections share the boot-scoped episode counter. The
+next detection is eligible to start a new episode only after two seconds
+of sustained fresh, explicit absence. Malformed records, stale periods,
+and missing records do not count toward absence.
+
 ### Enumerations (wire integers)
 
 Radar `health` / optical `health`: 0 initializing, 1 ok, 2 error, 3 stale, 255 unknown.

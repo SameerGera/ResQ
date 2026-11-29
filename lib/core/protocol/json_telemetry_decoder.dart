@@ -133,6 +133,39 @@ final class JsonTelemetryDecoder {
     final target = _target(raw[WifiTransport.kTarget]);
     final episode = _optInt(raw[WifiTransport.kDetectionEpisode], 0xffffffff);
     if (health == null || target == null || episode == null) return null;
+    GenericRadarPresence? genericPresence;
+    int? genericDistanceCm;
+    final containsPresence = raw.containsKey(WifiTransport.kGenericPresence);
+    final containsDistance = raw.containsKey(WifiTransport.kGenericDistanceCm);
+    if (containsPresence != containsDistance) return null;
+    if (containsPresence) {
+      final presence = raw[WifiTransport.kGenericPresence];
+      final distance = raw[WifiTransport.kGenericDistanceCm];
+      if (presence == null) {
+        if (distance != null) return null;
+        genericPresence = GenericRadarPresence.unknown;
+      } else {
+        if (presence is! bool ||
+            health != SensorHealth.ok ||
+            raw[WifiTransport.kMovingDistanceCm] != null ||
+            raw[WifiTransport.kStationaryDistanceCm] != null ||
+            raw[WifiTransport.kMovingEnergy] != null ||
+            raw[WifiTransport.kStationaryEnergy] != null) {
+          return null;
+        }
+        if (presence) {
+          final cm = _optInt(distance, 65534);
+          if (target != TargetState.unknown || cm == null || cm == 0) {
+            return null;
+          }
+          genericPresence = GenericRadarPresence.present;
+          genericDistanceCm = cm;
+        } else {
+          if (target != TargetState.noTarget || distance != null) return null;
+          genericPresence = GenericRadarPresence.absent;
+        }
+      }
+    }
     final available =
         health == SensorHealth.ok && target != TargetState.unknown;
     return RadarPacket(
@@ -157,7 +190,11 @@ final class JsonTelemetryDecoder {
           ? _optInt(raw[WifiTransport.kStationaryEnergy], 100)
           : null,
       detectionEpisode: episode,
-      presence: _presence(health, target),
+      presence: genericPresence == GenericRadarPresence.present
+          ? RadarPresence.detected
+          : _presence(health, target),
+      genericPresence: genericPresence,
+      genericDistanceCm: genericDistanceCm,
     );
   }
 

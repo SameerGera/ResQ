@@ -128,8 +128,9 @@ class _ResQsenseShellState extends State<ResQsenseShell> {
         _assessmentOffset = assessmentStart;
       });
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _historyError = 'Unable to load saved history.');
+      }
     } finally {
       if (mounted) setState(() => _isHistoryLoading = false);
     }

@@ -63,6 +63,8 @@ enum TargetState {
 
 enum RadarPresence { detected, notDetected, unavailable }
 
+enum GenericRadarPresence { unknown, absent, present }
+
 enum MeasurementStatus {
   noContact(0),
   contactCandidate(1),
@@ -133,6 +135,8 @@ final class RadarPacket {
     required this.stationaryEnergy,
     required this.detectionEpisode,
     required this.presence,
+    this.genericPresence,
+    this.genericDistanceCm,
   });
 
   final PacketHeader header;
@@ -144,6 +148,8 @@ final class RadarPacket {
   final int? stationaryEnergy;
   final int detectionEpisode;
   final RadarPresence presence;
+  final GenericRadarPresence? genericPresence;
+  final int? genericDistanceCm;
 }
 
 @immutable

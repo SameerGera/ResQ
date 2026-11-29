@@ -16,6 +16,7 @@ struct OpticalCalibration {
 
 struct HardwareConfig {
     bool radarWiringConfirmed = false;
+    bool radarGpio45StrapsConfirmed = false;
     bool opticalWiringConfirmed = false;
     int radarRx = 18;
     int radarTx = 19;
@@ -28,6 +29,10 @@ struct HardwareConfig {
     OpticalCalibration spo2{};
     RadarProtocol radarProtocol = RadarProtocol::binary;
     int radarOut = -1;  // Optional, electrically confirmed input for the probe.
+    bool radarReferenceProbe = false;  // Opt in only after confirming the GPIO6 pull-down is safe.
+    bool radarReferenceProbeWithoutWifi = false;
+    bool radarReferenceAscii = false;
+    bool radarAsciiDiagnostics = false;
 };
 
 #if __has_include("local_config.h")
@@ -37,8 +42,14 @@ inline constexpr HardwareConfig config{};
 #endif
 
 inline constexpr char kSsid[] = "ResQsense-01";
+inline constexpr bool kRadarReferenceStartup = config.radarReferenceProbe || config.radarReferenceAscii;
+inline constexpr bool kRadarDiagnostics =
+    config.radarProtocol == RadarProtocol::probe || config.radarAsciiDiagnostics;
 inline constexpr std::uint32_t kI2cClock = 400000;
 inline constexpr std::uint32_t kRadarFreshMs = 350;
+// Last positive ASCII distance remains publishable across the 1 Hz snapshot.
+// Absence is not held for this long: silence is not verified absence.
+inline constexpr std::uint32_t kRadarPresenceHoldMs = 2000;
 inline constexpr std::uint32_t kRadarRearmMs = 2000;
 inline constexpr std::uint32_t kOpticalFreshMs = 120;
 inline constexpr std::uint32_t kOpticalPollMs = 5;
@@ -50,14 +61,34 @@ constexpr bool availableHeaderGpio(int pin) {
            pin == 14 || (pin >= 18 && pin <= 21);
 }
 
-static_assert(!config.radarWiringConfirmed ||
-              (availableHeaderGpio(config.radarRx) &&
-               availableHeaderGpio(config.radarTx) &&
-               config.radarRx != config.radarTx && config.radarBaud > 0 &&
-               (config.radarOut == -1 ||
-                (availableHeaderGpio(config.radarOut) &&
-                 config.radarOut != config.radarRx && config.radarOut != config.radarTx))),
-              "Choose distinct, safe SmartElex Pico UART pins.");
+constexpr bool validRadarPins(const HardwareConfig& hw) {
+    const bool standardPair = availableHeaderGpio(hw.radarRx) && availableHeaderGpio(hw.radarTx);
+    const bool confirmedStrapPair = hw.radarGpio45StrapsConfirmed &&
+                                   hw.radarRx == 4 && hw.radarTx == 5;
+    return (standardPair || confirmedStrapPair) &&
+           hw.radarRx != hw.radarTx && hw.radarBaud > 0 &&
+           (hw.radarOut == -1 ||
+            (availableHeaderGpio(hw.radarOut) &&
+             hw.radarOut != hw.radarRx && hw.radarOut != hw.radarTx));
+}
+
+static_assert(!config.radarWiringConfirmed || validRadarPins(config),
+              "Choose distinct permitted SmartElex Pico radar pins and a positive baud. "
+              "RX4/TX5 requires radarGpio45StrapsConfirmed.");
+static_assert(!config.radarReferenceProbe ||
+              (config.radarProtocol == RadarProtocol::probe && config.radarWiringConfirmed &&
+               config.radarRx == 4 && config.radarTx == 5 && config.radarBaud == 115200 &&
+               config.radarOut == 6 && !config.opticalWiringConfirmed),
+              "The reference probe requires RX4/TX5, 115200 baud, OUT6 and optical disabled.");
+static_assert(!config.radarReferenceProbeWithoutWifi || config.radarReferenceProbe,
+              "Wi-Fi isolation is available only for the reference probe.");
+static_assert(!config.radarReferenceAscii ||
+              (config.radarProtocol == RadarProtocol::ascii && config.radarWiringConfirmed &&
+               config.radarRx == 4 && config.radarTx == 5 && config.radarBaud == 115200 &&
+               (config.radarOut == -1 || config.radarOut == 6) && !config.opticalWiringConfirmed),
+              "Reference ASCII operation requires RX4/TX5, 115200 baud, optional OUT6 and optical disabled.");
+static_assert(!config.radarAsciiDiagnostics || config.radarProtocol == RadarProtocol::ascii,
+              "Operational ASCII diagnostics require ASCII mode.");
 static_assert(!config.opticalWiringConfirmed ||
               (availableHeaderGpio(config.sda) &&
                availableHeaderGpio(config.scl) && config.sda != config.scl &&

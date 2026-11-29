@@ -51,6 +51,11 @@ view.RescueState presentRescueState(backend.RescueState state) {
       stationaryDistanceMeters: state.presence == sensor.RadarPresence.detected
           ? _meters(radar?.stationaryDistanceCm)
           : null,
+      genericDistanceMeters:
+          state.presence == sensor.RadarPresence.detected &&
+              radar?.genericPresence == sensor.GenericRadarPresence.present
+          ? _meters(radar?.genericDistanceCm)
+          : null,
       timestamp: ready && state.radarFresh
           ? state.lastTelemetrySuccessAt
           : null,
@@ -152,6 +157,9 @@ view.HistoryEntry presentDetection(detection.DetectionEvent event) => (
   motion: _motion(event.target),
   movingDistanceMeters: _meters(event.movingDistanceCm),
   stationaryDistanceMeters: _meters(event.stationaryDistanceCm),
+  genericDistanceMeters: event.genericPresence == true
+      ? _meters(event.genericDistanceCm)
+      : null,
   heartRateBpm: null,
   spo2Percent: null,
   measuredAt: null,
@@ -166,6 +174,7 @@ view.HistoryEntry presentAssessment(AssessmentRecord record) => (
   motion: null,
   movingDistanceMeters: null,
   stationaryDistanceMeters: null,
+  genericDistanceMeters: null,
   heartRateBpm: record.latestValidHeartRateBpm,
   spo2Percent: record.latestValidSpo2Percent,
   measuredAt: record.lastValidMeasurementAt,

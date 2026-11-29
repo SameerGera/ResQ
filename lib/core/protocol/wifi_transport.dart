@@ -30,6 +30,8 @@ abstract final class WifiTransport {
   static const kMovingEnergy = 'movingEnergy';
   static const kStationaryEnergy = 'stationaryEnergy';
   static const kDetectionEpisode = 'detectionEpisode';
+  static const kGenericPresence = 'genericPresence';
+  static const kGenericDistanceCm = 'genericDistanceCm';
   static const kContact = 'contact';
   static const kStatus = 'status';
   static const kHeartRateBpm = 'heartRateBpm';

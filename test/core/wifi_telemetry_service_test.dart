@@ -2,12 +2,96 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsense/core/protocol/recovery_backoff.dart';
 import 'package:resqsense/core/protocol/wifi_transport.dart';
+import 'package:resqsense/data/history/memory_history_store.dart';
+import 'package:resqsense/data/models/detection_event.dart';
+import 'package:resqsense/data/models/sensor_packets.dart';
+import 'package:resqsense/data/repositories/rescue_repository.dart';
+import 'package:resqsense/services/alarm_service.dart';
 import 'package:resqsense/services/wifi_telemetry_service.dart';
 
 void main() {
+  testWidgets(
+    'generic HTTP telemetry reaches the repository, alarm and history',
+    (tester) async {
+      // The widget test uses a fake clock and has no Android plugin host.
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('vibration'),
+        (call) async => call.method == 'hasVibrator' ? false : null,
+      );
+      messenger.setMockMessageHandler(
+        'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+        (_) async => const StandardMessageCodec().encodeMessage([null]),
+      );
+      Map<String, Object?> positive(int episode, int distance) => {
+        'health': 1,
+        'target': 255,
+        'detectionEpisode': episode,
+        'genericPresence': true,
+        'genericDistanceCm': distance,
+      };
+      final session = _Session(tester, [
+        Future.value(_telemetry(1, positive(1, 159))),
+        Future.value(_telemetry(2, positive(1, 146))),
+        Future.value(
+          _telemetry(3, {'health': 3, 'target': 255, 'detectionEpisode': 1}),
+        ),
+        Future.value(_telemetry(4, positive(1, 43))),
+        Future.value(
+          _telemetry(5, {
+            'health': 1,
+            'target': 0,
+            'detectionEpisode': 1,
+            'genericPresence': false,
+            'genericDistanceCm': null,
+          }),
+        ),
+        Future.value(_telemetry(6, positive(2, 35))),
+      ]);
+      final player = _RadarTestPlayer();
+      final store = MemoryHistoryStore();
+      final repository = RescueRepository(
+        telemetry: session.service,
+        history: store,
+        alarmService: AlarmService(player: player),
+      );
+      await repository.connect();
+      await tester.pump(Duration.zero);
+      expect(repository.current.presence, RadarPresence.detected);
+      expect(repository.current.radar?.genericDistanceCm, 159);
+      expect(repository.current.alarmStatus, AlarmStatus.unacknowledged);
+      expect(player.resumeCalls, 1);
+      await repository.acknowledgeAlarm();
+      await tester.pump(WifiTransport.pollInterval);
+      expect(repository.current.radar?.genericDistanceCm, 146);
+      expect(repository.current.alarmStatus, AlarmStatus.acknowledged);
+      await tester.pump(WifiTransport.pollInterval);
+      expect(repository.current.presence, RadarPresence.unavailable);
+      expect(repository.current.radar, isNull);
+      await tester.pump(WifiTransport.pollInterval);
+      expect(player.resumeCalls, 1);
+      await tester.pump(WifiTransport.pollInterval);
+      expect(repository.current.presence, RadarPresence.notDetected);
+      await tester.pump(WifiTransport.pollInterval);
+      expect(player.resumeCalls, 2);
+      final events = await store.detections(limit: 10, offset: 0);
+      expect(events.map((event) => event.genericDistanceCm), [159, 35]);
+      expect(
+        events.map((event) => event.target),
+        everyElement(TargetState.unknown),
+      );
+      await repository.disconnect();
+      expect(repository.current.presence, RadarPresence.unavailable);
+      // Polling is stopped. Let platform and stream teardown finish outside
+      // the widget test's fake-async clock.
+      await tester.runAsync(repository.dispose);
+    },
+  );
   test('endpoint allowlist uses the approved host, transport, and path', () {
     expect(WifiTransport.isApprovedEndpoint(WifiTransport.defaultUri), isTrue);
     for (final input in [
@@ -162,7 +246,7 @@ void main() {
   });
 }
 
-_Response _telemetry(int sequence) => _Response(
+_Response _telemetry(int sequence, [Map<String, Object?>? radar]) => _Response(
   HttpStatus.ok,
   stream: Stream.value(
     utf8.encode(
@@ -171,11 +255,28 @@ _Response _telemetry(int sequence) => _Response(
         'bootId': 'boot-a',
         'sequence': sequence,
         'uptimeMs': 100,
-        'radar': {'health': 1, 'target': 0, 'detectionEpisode': 0},
+        'radar': radar ?? {'health': 1, 'target': 0, 'detectionEpisode': 0},
       }),
     ),
   ),
 );
+
+final class _RadarTestPlayer implements AudioPlayer {
+  int resumeCalls = 0;
+  @override
+  Future<void> setSource(Source source) async {}
+  @override
+  Future<void> stop() async {}
+  @override
+  Future<void> dispose() async {}
+  @override
+  Future<void> resume() async {
+    resumeCalls++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 final class _Session {
   _Session(WidgetTester tester, List<Future<HttpClientResponse>> responses) {

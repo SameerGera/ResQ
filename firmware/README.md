@@ -54,8 +54,10 @@ and reads at most six FIFO samples per poll.
 
 - Radar validates report framing, mode, length, tail and target. Normal
   and the documented 35-byte engineering payload are accepted. A lack
-  of fresh reports invalidates radar after 350 ms. Only sustained
-  healthy absence for at least 2 seconds rearms detection.
+  of fresh binary reports invalidates radar after 350 ms. A positive
+  ASCII distance stays publishable for 2 s. Explicit ASCII absence
+  expires after 350 ms, and silence is not absence. Detection rearms
+  only after 2 s of absence records that stay inside that gap.
 - Optical rejects failed I²C transfers, wrong part ID, FIFO overruns,
   clipped IR and stale samples. It clears signal state after a gap, uses
   IR hysteresis to track contact, and estimates heart rate only after
@@ -97,29 +99,94 @@ Neither path sends radar configuration commands.
 
 Confirm power, common ground and UART logic levels first. Keep the
 default RX18/TX19 unless confirmed wiring requires other approved pins.
-The sketch's GPIO4/5 are ESP32-C6 strapping pins. Its proposed I²C18/19
-also overlaps the default UART. Leave `radarOut = -1` unless the OUT
-signal is electrically verified on a free supported input. OUT is
-sampled only by the diagnostic. Leave `opticalWiringConfirmed = false`.
+For the assembled RX4/TX5 wiring, the SmartElex header exposes GPIO4
+(MTMS), GPIO5 (MTDI), and GPIO6 (MTCK). GPIO4 and GPIO5 set SDIO sampling
+and driving edges at reset. The GPIO matrix can route UART1 on them
+after the straps are sampled. Before setting
+`local.radarGpio45StrapsConfirmed = true`, confirm common ground, compatible
+3.3 V logic in both directions, and the required strap levels throughout
+reset and for at least 3 ms after CHIP_PU rises. A powered radar TX can
+override the strap level on GPIO4. Confirm that its drive and any bias or
+isolation on both lines preserve the required reset levels. Keep the
+opt-in off if these conditions are unverified. See the board manual
+and Espressif datasheet below.
+
+The reference sketch's proposed I²C18/19 overlaps the default UART.
+For this bench check keep `radarOut = -1` and
+`opticalWiringConfirmed = false`. GPIO6 OUT is unused by this configuration.
 
 Set `local.radarWiringConfirmed = true` and
 `local.radarProtocol = RadarProtocol::probe` in `include/local_config.h`
 after checking the wiring. Build, upload and open the serial monitor using
-the commands below. Reset the board with the monitor open, then move and
-remove a target within ten seconds. The single `Radar probe 10s` line
-reports frame and record counts, the first 16 bytes in hex, last ASCII
-distance and optional OUT levels. All radar telemetry is unavailable in
-probe mode. Select `RadarProtocol::binary` for valid binary frames or
+the commands below. Watch the once-per-second `Radar probe` summaries
+and move and remove a target. Summaries continue when attached after boot
+and report UART configuration, parser counts, ages, reason, up to 16
+received bytes in hex, and optional OUT levels. A silent UART reports
+`bytes=0` and `reason=no-uart-bytes` after startup. Malformed candidates
+are parser rejections and can include input belonging to the other format.
+Probe mode does not provide operational radar detections.
+Select `RadarProtocol::binary` for valid binary frames or
 `RadarProtocol::ascii` for valid text records, then rebuild and upload.
 Mixed or zero parser counts are inconclusive.
 
-ASCII accepts complete LF or CRLF records with positive distances up to
-65534 cm, or exact `OFF` for absence. A fresh distance record emits
-`health=1`, `target=255`, null typed distances and energies, and no
-detection episode. The v1 app cannot display generic distance or alert
-on unclassified presence. A fresh `OFF` emits `target=0`. Sparse
-messages become stale after 350 ms and may fall between 1 Hz snapshots.
-UART silence or an OUT level cannot establish valid absence.
+### Hardware-team reference probe
+
+After verifying the RX4/TX5 reset straps, UART logic levels, and
+electrical compatibility of radar OUT with the ESP32 GPIO6 internal
+pull-down, set `local.radarReferenceProbe = true`. This requires probe
+mode, confirmed radar wiring and straps, RX4/TX5 at 115200, OUT6,
+and optical disabled. It waits two seconds after serial startup,
+opens UART1 with the same 4096-byte RX buffer as operational ASCII,
+configures OUT6 with `INPUT_PULLDOWN`, then starts the protected AP. Set
+`local.radarReferenceProbeWithoutWifi = true` to keep Wi-Fi off for an
+isolated diagnostic boot.
+
+The summaries show OUT level, duration in the current state, transition
+count, and the reference's 2 s HIGH / 5 s LOW confirmation. A LOW level
+or a released diagnostic state cannot establish sensor absence when
+sensor health is unknown. A separate line shows the last complete
+printable UART line, the latest `Error:` line, and validated ASCII
+distance for up to two seconds. Captures are bounded to 96 characters
+per line and mark truncation. These are bench diagnostics only.
+
+### Operational ASCII on the reference assembly
+
+Once the electrical conditions above are confirmed, set
+`radarReferenceAscii = true`, `radarProtocol = RadarProtocol::ascii`,
+`radarAsciiDiagnostics = true`, and both reference probe flags false.
+Keep radar and strap confirmation true, RX4/TX5 at 115200, OUT6 when
+electrically verified, and optical disabled. UART1 opens with a 4096-byte
+RX buffer after the 2 s settle and before SoftAP. The loop reads UART
+once before AP startup and again immediately after it returns.
+Operational mode bounds the age of records already queued when SoftAP
+returns by the time since UART opened. A buffered record that may have
+expired contributes to diagnostics without becoming live telemetry.
+
+ASCII accepts complete LF or CRLF `distance:<cm>` records (1–65534)
+or exact `OFF`. A fresh distance emits `health=1`, `target=255`,
+`genericPresence=true`, the separate generic distance, and null typed
+distances and energies, and remains publishable for 2 s. `OFF` emits
+`target=0` and `genericPresence=false` for up to 350 ms after a valid
+record, provided configured OUT6 is LOW. GPIO6 HIGH cancels qualified
+absence before an OFF can advance rearming. A short OFF burst followed
+by silence expires to stale. Rearming needs 2 s of qualified absence.
+
+`distance:0` and malformed lines increment the rejection count. A genuine
+sample expires on its original deadline even with continuous rejected input.
+After expiry, the summary reports `valid-record-expired-after-rejections`
+when applicable. Two seconds without an initial accepted record leaves
+health unknown (`255`) and keeps listening. Startup reasons include
+`no-uart-bytes`, `parser-rejected-input`, `no-complete-record`, and
+`buffered-record-expired`.
+
+A broken ASCII line must reach a newline before the next line can be
+accepted. A complete binary envelope supplies its own boundary when its
+length and footer agree. Probe and operational ASCII use the same framing.
+Set `radarAsciiDiagnostics` for one operational summary per second on USB.
+Compare `bytes`, `distance_records`, `off_records`, `malformed_candidates`,
+`wifi`, `OUT`, health and the raw summary's distance and episode. Parser
+counts include well-formed OFF lines even when GPIO rejects their use as
+absence. Probe mode is isolated from alarms and history.
 
 ## Human verification
 

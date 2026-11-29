@@ -8,6 +8,7 @@
 
 enum class Health : std::uint8_t { initializing, ok, error, stale, unknown = 255 };
 enum class Target : std::uint8_t { none, moving, stationary, both, unknown = 255 };
+enum class GenericPresence { unknown, absent, present };
 enum class Contact : std::uint8_t { none, candidate, confirmed, unknown = 255 };
 enum class Measurement : std::uint8_t {
     noContact, candidate, acquiring, valid, poor, sensorError, unknown = 255
@@ -21,6 +22,8 @@ struct Radar {
     int movingEnergy = -1;
     int stationaryEnergy = -1;
     std::uint32_t episode = 0;
+    GenericPresence genericPresence = GenericPresence::unknown;
+    int genericDistanceCm = -1;
 };
 
 struct Optical {
@@ -39,7 +42,8 @@ inline bool elapsed(std::uint32_t now, std::uint32_t since, std::uint32_t interv
 
 class RadarEpisodes {
 public:
-    void observe(Target target, std::uint32_t now, std::uint32_t rearmMs) {
+    void observe(Target target, std::uint32_t now, std::uint32_t rearmMs,
+                 GenericPresence genericPresence = GenericPresence::unknown) {
         if (target == Target::none) {
             if (!absence_) {
                 absence_ = true;
@@ -48,12 +52,20 @@ public:
             if (elapsed(now, absenceSince_, rearmMs)) armed_ = true;
         } else {
             absence_ = false;
-            if (target != Target::unknown && armed_) {
+            if ((target != Target::unknown || genericPresence == GenericPresence::present) && armed_) {
                 ++episode_;
                 armed_ = false;
             }
         }
     }
+
+    // Continue an absence interval that the last qualified record already
+    // started. Silence after that record expires must use interruptAbsence.
+    void advance(std::uint32_t now, std::uint32_t rearmMs) {
+        if (absence_ && elapsed(now, absenceSince_, rearmMs)) armed_ = true;
+    }
+
+    void interruptAbsence() { absence_ = false; }
 
     void invalidate() { absence_ = false; }
     std::uint32_t id() const { return episode_; }
@@ -88,6 +100,16 @@ inline bool encodeSnapshot(Snapshot& destination, const char* bootId,
         optical.contact == Contact::confirmed && optical.status == Measurement::valid;
     char movingCm[12], stillCm[12], movingEnergy[12], stillEnergy[12], spo2[12];
     char bpm[12] = "null";
+    char generic[64]{};
+    if (radar.health == Health::ok) {
+        if (radar.genericPresence == GenericPresence::present && target == Target::unknown &&
+            radar.genericDistanceCm > 0 && radar.genericDistanceCm <= 65534) {
+            std::snprintf(generic, sizeof generic, ",\"genericPresence\":true,\"genericDistanceCm\":%d",
+                          radar.genericDistanceCm);
+        } else if (radar.genericPresence == GenericPresence::absent && target == Target::none) {
+            std::snprintf(generic, sizeof generic, ",\"genericPresence\":false,\"genericDistanceCm\":null");
+        }
+    }
     intOrNull(movingCm, moving ? radar.movingCm : -1, 65534);
     intOrNull(stillCm, stationary ? radar.stationaryCm : -1, 65534);
     intOrNull(movingEnergy, moving ? radar.movingEnergy : -1, 100);
@@ -105,11 +127,11 @@ inline bool encodeSnapshot(Snapshot& destination, const char* bootId,
         ",\"bootId\":\"%s\",\"firmwareMajor\":0,\"firmwareMinor\":1,\"firmwarePatch\":0,"
         "\"radar\":{\"health\":%u,\"target\":%u,\"movingDistanceCm\":%s,"
         "\"stationaryDistanceCm\":%s,\"movingEnergy\":%s,\"stationaryEnergy\":%s,"
-        "\"detectionEpisode\":%" PRIu32 "},"
+        "\"detectionEpisode\":%" PRIu32 "%s},"
         "\"optical\":{\"health\":%u,\"contact\":%u,\"status\":%u,\"heartRateBpm\":%s,"
         "\"spo2Percent\":%s,\"contactEpisode\":%" PRIu32 ",\"acquisitionDurationSeconds\":%u}}",
         unsigned(sequence), uptimeMs, bootId, unsigned(radar.health), unsigned(target),
-        movingCm, stillCm, movingEnergy, stillEnergy, radar.episode,
+        movingCm, stillCm, movingEnergy, stillEnergy, radar.episode, generic,
         unsigned(optical.health), unsigned(optical.contact), unsigned(optical.status),
         bpm, spo2, optical.episode, unsigned(optical.acquisitionSeconds));
     destination.length = n > 0 && static_cast<std::size_t>(n) < sizeof destination.body

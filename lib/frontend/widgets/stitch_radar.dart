@@ -27,7 +27,8 @@ class RadarInstrument extends StatelessWidget {
     final noTarget =
         radar.detectionState == RadarDetectionState.noTargetDetected;
     final failed = state.radarHealth == SensorHealth.error;
-    final distance =
+    final generic = detected && radar.genericDistanceMeters != null;
+    final distance = radar.genericDistanceMeters ??
         radar.movingDistanceMeters ?? radar.stationaryDistanceMeters;
     final pulse =
         !livePage &&
@@ -49,7 +50,9 @@ class RadarInstrument extends StatelessWidget {
         : noTarget
         ? 'No target'
         : 'Radar unavailable';
-    final subtitle = detected && distance != null
+    final subtitle = generic
+        ? 'Human presence detected'
+        : detected && distance != null
         ? (livePage
               ? ResQsenseFormatters.radarMotionLabel(radar.motionState)
               : 'Possible presence')
@@ -190,6 +193,8 @@ class RadarInstrument extends StatelessWidget {
                     'Target state',
                     stale
                         ? 'Stale'
+                        : generic
+                        ? 'Unclassified'
                         : radar.motionState == null
                         ? '—'
                         : ResQsenseFormatters.radarMotionLabel(

@@ -276,6 +276,8 @@ class _TimelineRecord extends StatelessWidget {
     final interrupted = entry.assessmentStage == 'Interrupted';
     final accent = optical ? (interrupted ? c.caution : c.primary) : c.error;
     final distances = [
+      if (entry.genericDistanceMeters != null)
+        'Unclassified · ${distanceCm(entry.genericDistanceMeters)}',
       if (entry.motion != null)
         ResQsenseFormatters.radarMotionLabel(entry.motion),
       if (entry.movingDistanceMeters != null)
@@ -313,7 +315,11 @@ class _TimelineRecord extends StatelessWidget {
                 const SizedBox(width: StitchSpace.sm),
                 Expanded(
                   child: Text(
-                    optical ? 'Pulse & SpO₂' : 'Possible presence',
+                    optical
+                        ? 'Pulse & SpO₂'
+                        : entry.genericDistanceMeters != null
+                        ? 'Human presence detected'
+                        : 'Possible presence',
                     style: StitchType.titleMd,
                   ),
                 ),

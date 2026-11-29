@@ -18,7 +18,7 @@ void main() {
     () async {
       binding.defaultBinaryMessenger.setMockMethodCallHandler(
         vibration,
-        (_) async {},
+        (_) async => null,
       );
       final player = _Player();
       final service = AlarmService(player: player)..setOutputsAllowed(true);
@@ -54,6 +54,7 @@ void main() {
       call,
     ) async {
       methods.add(call.method);
+      return null;
     });
     final player = _Player();
     final service = AlarmService(player: player)..setOutputsAllowed(true);

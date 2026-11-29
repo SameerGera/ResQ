@@ -55,6 +55,65 @@ DetectionProcessResult eval(
 }
 
 void main() {
+  test(
+    'generic presence alarms once and retains its episode through recovery',
+    () {
+      RadarPacket generic(
+        int episode,
+        int distance, {
+        SensorHealth health = SensorHealth.ok,
+      }) => RadarPacket(
+        header: const PacketHeader(
+          protocolVersion: 1,
+          packetType: PacketType.radarData,
+          sequenceNumber: 1,
+          uptimeMs: 1000,
+        ),
+        health: health,
+        target: TargetState.unknown,
+        movingDistanceCm: null,
+        stationaryDistanceCm: null,
+        movingEnergy: null,
+        stationaryEnergy: null,
+        detectionEpisode: episode,
+        presence: RadarPresence.detected,
+        genericPresence: GenericRadarPresence.present,
+        genericDistanceCm: distance,
+      );
+      final engine = DetectionEngine();
+      final pending = generic(1, 159);
+      expect(eval(engine, packet: pending, fresh: false).newEvent, isNull);
+      expect(
+        eval(
+          engine,
+          packet: pending,
+          connection: ConnectionPhase.disconnected,
+        ).newEvent,
+        isNull,
+      );
+      final first = eval(engine, packet: pending);
+      expect(first.shouldStartAlarm, isTrue);
+      expect(first.newEvent?.genericPresence, isTrue);
+      expect(first.newEvent?.genericDistanceCm, 159);
+      expect(first.newEvent?.target, TargetState.unknown);
+      expect(first.newEvent?.movingDistanceCm, isNull);
+      engine.acknowledge();
+      expect(engine.alarmStatus, AlarmStatus.acknowledged);
+      expect(
+        eval(
+          engine,
+          packet: generic(1, 146, health: SensorHealth.error),
+        ).newEvent,
+        isNull,
+      );
+      expect(eval(engine, packet: generic(1, 43)).shouldStartAlarm, isFalse);
+      expect(
+        eval(engine, packet: radar(target: TargetState.noTarget)).newEvent,
+        isNull,
+      );
+      expect(eval(engine, packet: generic(2, 35)).shouldStartAlarm, isTrue);
+    },
+  );
   test('first valid positive episode generates one event', () {
     final engine = DetectionEngine();
     final result = eval(engine, packet: radar());

@@ -17,6 +17,9 @@ char bootId[33]{};
 std::uint16_t sequence = 0;
 std::uint32_t lastPublication = 0;
 bool online = false;
+const char* wifiStatus = config.radarReferenceProbeWithoutWifi ? "off" : "pending";
+bool referenceStarted = false;
+std::uint32_t serialStarted = 0;
 
 bool validPassphrase() {
     std::size_t length = 0;
@@ -65,9 +68,19 @@ std::uint64_t uptimeMs() {
 } // namespace
 
 void setup() {
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
+    if (kRadarDiagnostics) {
+        Serial.setTxBufferSize(1024);
+        Serial.setTxTimeoutMs(0);
+    }
+#endif
     Serial.begin(115200);
-    online = startNetwork();
-    radar.begin();
+    serialStarted = millis();
+    if (!kRadarReferenceStartup) {
+        online = startNetwork();
+        wifiStatus = online ? "ready" : "failed";
+        radar.begin(uptimeMs());
+    }
     optical.begin();
     Serial.println(config.radarWiringConfirmed ? "Radar enabled." : "Radar disabled pending wiring.");
     Serial.println(config.opticalWiringConfirmed ? "Optical enabled." : "Optical disabled pending wiring.");
@@ -75,9 +88,24 @@ void setup() {
 }
 
 void loop() {
+    const bool startReference = kRadarReferenceStartup && !referenceStarted &&
+                                elapsed(millis(), serialStarted, 2000);
+    if (startReference) {
+        referenceStarted = true;
+        radar.begin(uptimeMs());
+    }
     const std::uint32_t now = millis();
-    radar.poll(now);
-    optical.poll(now, uptimeMs());
+    const auto uptime = uptimeMs();
+    radar.poll(now, uptime, wifiStatus);
+    if (startReference && !config.radarReferenceProbeWithoutWifi) {
+        // Service the UART once before entering synchronous AP startup.
+        online = startNetwork();
+        wifiStatus = online ? "ready" : "failed";
+        const auto resumed = millis();
+        radar.resumeStartupAfterWifi(resumed, uptimeMs());
+        radar.poll(resumed, uptimeMs(), wifiStatus);
+    }
+    optical.poll(now, uptime);
     const std::uint32_t publicationNow = millis();
     if (online && elapsed(publicationNow, lastPublication, 1000)) {
         lastPublication = publicationNow;

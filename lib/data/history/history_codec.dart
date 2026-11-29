@@ -3,7 +3,7 @@ import '../models/detection_event.dart';
 import '../models/sensor_packets.dart';
 
 abstract final class HistoryCodec {
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
 
   static Map<String, Object?> detectionToRow(DetectionEvent event) {
     return {
@@ -17,6 +17,10 @@ abstract final class HistoryCodec {
       'stationary_distance_cm': event.stationaryDistanceCm,
       'moving_energy': event.movingEnergy,
       'stationary_energy': event.stationaryEnergy,
+      'generic_presence': event.genericPresence == true ? 1 : null,
+      'generic_distance_cm': event.genericPresence == true
+          ? event.genericDistanceCm
+          : null,
     };
   }
 
@@ -35,6 +39,10 @@ abstract final class HistoryCodec {
       stationaryDistanceCm: row['stationary_distance_cm'] as int?,
       movingEnergy: row['moving_energy'] as int?,
       stationaryEnergy: row['stationary_energy'] as int?,
+      genericPresence: row['generic_presence'] == 1 ? true : null,
+      genericDistanceCm: row['generic_presence'] == 1
+          ? row['generic_distance_cm'] as int?
+          : null,
     );
   }
 

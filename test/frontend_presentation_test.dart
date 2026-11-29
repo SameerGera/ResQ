@@ -1,11 +1,55 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsense/data/models/assessment_record.dart';
 import 'package:resqsense/data/models/rescue_state.dart' as backend;
+import 'package:resqsense/data/models/sensor_packets.dart' as sensor;
 import 'package:resqsense/frontend/contracts/backend_presentation.dart';
 import 'package:resqsense/frontend/contracts/presentation_state.dart' as view;
 
 void main() {
   final endpoint = Uri.parse('http://192.168.4.1/telemetry');
+
+  test(
+    'generic distance is live only when the existing radar freshness is valid',
+    () {
+      const radar = sensor.RadarPacket(
+        header: sensor.PacketHeader(
+          protocolVersion: 1,
+          packetType: sensor.PacketType.radarData,
+          sequenceNumber: 1,
+          uptimeMs: 1000,
+        ),
+        health: sensor.SensorHealth.ok,
+        target: sensor.TargetState.unknown,
+        movingDistanceCm: null,
+        stationaryDistanceCm: null,
+        movingEnergy: null,
+        stationaryEnergy: null,
+        detectionEpisode: 1,
+        presence: sensor.RadarPresence.detected,
+        genericPresence: sensor.GenericRadarPresence.present,
+        genericDistanceCm: 159,
+      );
+      for (final fresh in [true, false]) {
+        final state = presentRescueState(
+          backend.RescueState(
+            connection: backend.ConnectionPhase.ready,
+            endpoint: endpoint,
+            radar: radar,
+            radarFresh: fresh,
+          ),
+        );
+        expect(state.radarReading.genericDistanceMeters, fresh ? 1.59 : null);
+        expect(state.radarReading.motionState, isNull);
+        expect(state.radarReading.movingDistanceMeters, isNull);
+        expect(
+          state.radarReading.detectionState,
+          fresh
+              ? view.RadarDetectionState.possibleTargetDetected
+              : view.RadarDetectionState.unavailable,
+        );
+      }
+    },
+  );
 
   test('recovering permits disconnect and retains only historical vitals', () {
     final measuredAt = DateTime.utc(2026, 11, 28);

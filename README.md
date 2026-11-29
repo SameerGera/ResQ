@@ -94,7 +94,7 @@ Physical interoperability, APK sign-off, and on-device visual comparison remain 
 | **Devices** | Probe SSID and telemetry endpoint (system Wi-Fi join) |
 | **History** | Persisted detections and assessments, labeled as recorded—not live |
 
-Design source: `resqFrontend/stitch_resqsense_ui_ux_design_system/`. Presentation maps `RescueRepository` / `RescueState`; widgets do not own HTTP or decode.
+Design source: `docs/stitch_resqsense_ui_ux_design_system/`. Presentation maps `RescueRepository` / `RescueState`; widgets do not own HTTP or decode.
 
 ---
 
@@ -146,6 +146,6 @@ Copy `firmware/include/local_config.example.h` to `local_config.h` only after wi
 | `firmware/` | ESP32-C6 PlatformIO firmware |
 | `protocol/` | JSON (active) and historical BLE contracts |
 | `docs/` | Architecture, frontend contract, validation, security |
-| `resqFrontend/` | Stitch HTML / design-system source |
+| `docs/stitch_resqsense_ui_ux_design_system/` | Stitch HTML / design-system source |
 
 Internal execution notes: [`AGENTS.md`](AGENTS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/FRONTEND_CONTRACT.md`](docs/FRONTEND_CONTRACT.md), [`docs/SECURITY.md`](docs/SECURITY.md).
